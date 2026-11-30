@@ -1271,7 +1271,7 @@ function buildSelfProfileHTML(m) {
        letter-spacing:.06em;color:var(--clr-saffron,#e07b29);margin-top:18px;padding-top:12px;
        border-top:1px solid var(--border);">${title}</div>`;
   const grid = (...fields) =>
-    `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 20px;margin-top:8px;">
+    `<div class="profile-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 20px;margin-top:8px;">
        ${fields.join('')}
      </div>`;
   const badge = label =>
@@ -1290,7 +1290,7 @@ function buildSelfProfileHTML(m) {
   ].filter(Boolean).join('') || '<span style="color:var(--txt-muted);font-size:0.85rem;">—</span>';
 
   return `
-    <div class="card" style="padding:var(--sp-lg);max-width:900px;margin:0 auto;">
+    <div class="card self-profile" style="padding:var(--sp-lg);max-width:900px;margin:0 auto;">
 
       <!-- Header row -->
         <div class="profile-header-row" style="display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap;">
@@ -1394,6 +1394,7 @@ function buildSelfProfileHTML(m) {
         pf('Date of Expire', formatDate(m.dateOfExpire))
       )}
 
+      <button class="btn btn-saffron profile-edit-fab" onclick="editSelfProfileInline('${m.uid}')">✎ Edit Profile</button>
     </div>`;
 }
 
@@ -1498,7 +1499,13 @@ function switchEditTab(name, btn) {
   document.querySelectorAll('.edit-tab').forEach(b => b.classList.remove('active'));
   const pane = document.getElementById('etab-' + name);
   if (pane) pane.style.display = pane.dataset.display || 'grid';
-  if (btn) btn.classList.add('active');
+  if (btn) {
+    btn.classList.add('active');
+    btn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }
+  const scroller = document.querySelector('.edit-scroll');
+  if (scroller) scroller.scrollTop = 0;
+  _updateEditNextBtn();
 }
 
 function editMember(uid, isSelfEdit = false) {
@@ -1562,7 +1569,7 @@ function editMember(uid, isSelfEdit = false) {
   // Read-only display the user cannot change; NOT submitted (so the DB value is preserved).
   const frozen = (label, val, note='', type='text') =>
     `<div class="form-field"><label>${label}</label>
-      <input type="${type}" value="${ea(val)}" readonly style="opacity:0.6;cursor:not-allowed;background:#f1f5f9"/>
+      <input class="frozen-input" type="${type}" value="${ea(val)}" readonly/>
       ${note ? `<div style="font-size:0.68rem;color:var(--txt-muted);margin-top:3px">${note}</div>` : ''}</div>`;
 
   // Dropdown that preserves an existing value even if it isn't one of the options.
@@ -1652,10 +1659,11 @@ function editMember(uid, isSelfEdit = false) {
       .na-chk{display:inline-flex;align-items:center;gap:4px;font-size:0.68rem;color:var(--txt-muted);margin-top:3px;cursor:pointer;font-weight:400;text-transform:none;letter-spacing:0}
       .na-chk input{width:13px;height:13px;accent-color:var(--clr-saffron);margin:0}
       .etab-pane input:disabled,.etab-pane select:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}
+      [data-theme="dark"] .etab-pane input:disabled,[data-theme="dark"] .etab-pane select:disabled{background:rgba(255,255,255,0.05);color:var(--txt-muted)}
       .etab-pane input[type="text"]{text-transform:uppercase}
     </style>
 
-    <div style="overflow-y:auto;max-height:58vh;padding-right:4px;">
+    <div class="edit-scroll" style="overflow-y:auto;max-height:58vh;padding-right:4px;">
 
       <!-- ── MANDATORY (FORM A) ──────────────── -->
       <div id="etab-mandatory" class="etab-pane" data-display="grid"
@@ -1715,8 +1723,8 @@ function editMember(uid, isSelfEdit = false) {
         ${fld('em_profCode',  'Profession Code',  m.professionCode)}
         ${canUnlock ? fld('em_commGrid', 'Comm. Grid Code', m.commGridCode) : ''}
         <div style="grid-column:1/-1;font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:8px 0 2px">Seva Interests</div>
-        <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px">
-          ${SEVA_OPTIONS.map(val => `<label style="display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.78rem;cursor:pointer">
+        <div class="seva-opts" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px">
+          ${SEVA_OPTIONS.map(val => `<label class="seva-opt" style="display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.78rem;cursor:pointer">
             <input type="checkbox" class="em-seva-chk" value="${ea(val)}" ${sevaSelected.includes(val) ? 'checked' : ''}/> ${ea(val)}
           </label>`).join('')}
         </div>
@@ -1724,7 +1732,7 @@ function editMember(uid, isSelfEdit = false) {
 
       <!-- ── FLAGS ─────────────────────────── -->
       <div id="etab-flags" class="etab-pane" data-display="block" style="display:none;">
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-sm);">
+        <div class="edit-grid-flags" style="display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-sm);">
           ${ynN('em_mahila',    'Mahila',          m.mahila)}
           ${ynN('em_youth',     'Youth',           m.youth)}
           ${ynN('em_assocYouth','Associate Youth',  m.assocYouth)}
@@ -1738,7 +1746,7 @@ function editMember(uid, isSelfEdit = false) {
 
       <!-- ── FAMILY ────────────────────────── -->
       <div id="etab-family" class="etab-pane" data-display="block" style="display:none;">
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-sm);">
+        <div class="edit-grid-family" style="display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-sm);">
           ${secHdr('Father')}
           ${frozen('Name', composeName(m.fatherTitle, m.fatherFirstName, m.fatherMiddleName, m.fatherLastName), 'From the Mandatory (Form A) tab')}
           ${fld('em_fBranch', 'Branch',      m.fatherBranch)}
@@ -1790,11 +1798,35 @@ function editMember(uid, isSelfEdit = false) {
 
     </div>
 
-    <div style="margin-top:var(--sp-lg);display:flex;gap:var(--sp-sm);justify-content:flex-end">
+    <div class="edit-footer" style="margin-top:var(--sp-lg);display:flex;gap:var(--sp-sm);justify-content:flex-end">
       <button class="btn btn-outline" onclick="closeForcedModal()">Cancel</button>
+      <button type="button" class="btn btn-outline edit-next-btn" onclick="nextEditTab()">Next ›</button>
       <button id="editMemberSaveBtn" class="btn btn-primary" onclick="saveMemberEdit('${ea(uid)}', ${isSelfEdit})">Save Changes</button>
     </div>
   `, true);
+
+  document.getElementById('modalBox').classList.add('modal-member-edit');
+  // Phone keypad / email keyboard on mobile; max lengths match the save-time validation.
+  [['em_mobile', 'tel', 10], ['em_fPhone', 'tel', 10], ['em_mPhone', 'tel', 10], ['em_sPhone', 'tel', 10],
+   ['em_pincode', 'numeric', 6], ['em_email', 'email', 0]].forEach(([id, mode, max]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.setAttribute('inputmode', mode);
+    if (max) el.setAttribute('maxlength', String(max));
+  });
+  _updateEditNextBtn();
+}
+
+function _updateEditNextBtn() {
+  const tabs = [...document.querySelectorAll('.edit-tab')];
+  const btn  = document.querySelector('.edit-next-btn');
+  if (btn) btn.hidden = tabs.findIndex(t => t.classList.contains('active')) >= tabs.length - 1;
+}
+
+function nextEditTab() {
+  const tabs = [...document.querySelectorAll('.edit-tab')];
+  const next = tabs[tabs.findIndex(t => t.classList.contains('active')) + 1];
+  if (next) next.click();
 }
 
 // Toggle an N/A checkbox for a mandatory edit field: fill "N/A" (or clear a date) and disable, or restore.
