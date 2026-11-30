@@ -710,6 +710,132 @@ tbody td {
   }
 }
 
+/* ── Member profile & edit form: mobile layout ── */
+.form-field input.frozen-input {
+  background: #f1f5f9; color: var(--txt-secondary);
+  opacity: 0.8; cursor: not-allowed;
+}
+[data-theme="dark"] .form-field input.frozen-input {
+  background: rgba(255,255,255,0.05); color: var(--txt-secondary);
+  border-color: var(--border);
+}
+/* Native date pickers / dropdown lists follow the dark theme (visible calendar icon). */
+[data-theme="dark"] .form-field input,
+[data-theme="dark"] .form-field select { color-scheme: dark; }
+
+.edit-next-btn,
+.profile-edit-fab { display: none; }
+
+@media (max-width: 600px) {
+  /* Profile view: two compact columns, long values wrap */
+  .profile-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 12px 14px !important;
+  }
+  .profile-grid > div { min-width: 0; overflow-wrap: anywhere; }
+  .self-profile { padding-bottom: 84px !important; }
+  .profile-edit-fab {
+    display: inline-flex;
+    position: fixed; z-index: 50;
+    left: 16px; right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    justify-content: center;
+    min-height: 50px; font-size: 1rem;
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+  }
+
+  /* Edit form: full screen with fixed header, swipeable tabs and a pinned action bar */
+  .modal-box.modal-member-edit {
+    position: fixed; inset: 0;
+    width: 100%;
+    max-width: none !important;
+    height: 100vh; height: 100dvh;
+    max-height: none;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    animation: none;
+  }
+  .modal-member-edit .modal-header {
+    margin: 0; padding: 10px 8px 10px 16px;
+    flex-shrink: 0;
+  }
+  .modal-member-edit .modal-header h3 {
+    font-size: 1rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .modal-member-edit .modal-close {
+    min-width: 44px; min-height: 44px; font-size: 1.4rem;
+  }
+  .modal-member-edit .edit-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    margin: 0; padding: 10px 12px; gap: 8px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .modal-member-edit .edit-tabs::-webkit-scrollbar { display: none; }
+  .modal-member-edit .edit-tab {
+    flex-shrink: 0; white-space: nowrap;
+    min-height: 40px; padding: 8px 16px; margin-bottom: 0;
+    font-size: 0.9rem;
+    border: 1.5px solid var(--border); border-radius: 999px;
+  }
+  .modal-member-edit .edit-tab.active {
+    background: var(--clr-saffron); border-color: var(--clr-saffron); color: #fff;
+  }
+  .modal-member-edit .edit-scroll {
+    flex: 1;
+    max-height: none !important;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    padding: 16px 16px 24px !important;
+  }
+
+  /* One field per row; Yes/No flags two per row */
+  .modal-member-edit .etab-pane,
+  .modal-member-edit .edit-grid-family {
+    grid-template-columns: 1fr !important;
+    column-gap: 0 !important;
+  }
+  .modal-member-edit .edit-grid-flags { grid-template-columns: 1fr 1fr !important; }
+  .modal-member-edit .form-field { margin-bottom: 14px; }
+  .modal-member-edit .form-field label { font-size: 0.88rem; margin-bottom: 6px; }
+  .modal-member-edit .form-field input:not([type="checkbox"]),
+  .modal-member-edit .form-field select {
+    min-height: 48px; padding: 10px 12px;
+    font-size: 16px !important;
+  }
+  .modal-member-edit .na-chk {
+    font-size: 0.85rem !important; gap: 8px !important; padding: 8px 0 2px;
+  }
+  .modal-member-edit .na-chk input { width: 20px !important; height: 20px !important; }
+
+  /* Seva interests: full-width tap targets */
+  .modal-member-edit .seva-opt {
+    width: 100%;
+    padding: 12px !important; gap: 10px !important;
+    font-size: 0.9rem !important; line-height: 1.35;
+  }
+  .modal-member-edit .seva-opt input { width: 20px; height: 20px; flex-shrink: 0; }
+
+  .modal-member-edit .edit-footer {
+    margin: 0 !important;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 8px !important;
+    flex-shrink: 0;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 14px rgba(0,0,0,0.06);
+  }
+  .modal-member-edit .edit-footer .btn {
+    flex: 1; justify-content: center;
+    min-height: 48px; padding: 10px 8px;
+  }
+  .modal-member-edit .edit-next-btn:not([hidden]) { display: inline-flex; }
+}
+
 /* ── Dark Mode Component Overrides ───────── */
 [data-theme="dark"] table {
   background: var(--bg-card);
