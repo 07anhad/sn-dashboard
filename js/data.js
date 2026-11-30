@@ -323,6 +323,7 @@ function openModal(html, wide = false) {
   const overlay = document.getElementById('modal-overlay');
   const box     = document.getElementById('modalBox');
   box.innerHTML = html;
+  box.classList.remove('modal-member-edit');
   box.style.maxWidth = wide ? '960px' : '';
   overlay.style.display = 'flex';
   closeActMenus(); // close any open dropdowns
