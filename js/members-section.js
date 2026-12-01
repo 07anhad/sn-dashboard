@@ -171,18 +171,24 @@ async function renderMemberEditLogTab() {
           <table>
             <thead>
               <tr>
-                <th>#</th><th>Name</th><th>UID</th><th>Updated On</th><th>Fields Changed</th>
+                <th>#</th><th>Name</th><th>UID</th><th>Edited By</th><th>Updated On</th><th>Fields Changed</th>
               </tr>
             </thead>
             <tbody>
-              ${rows.map((r, i) => `
+              ${rows.map((r, i) => {
+                const isChild = r.record_type === 'child';
+                const open = isChild ? 'viewSuperhumaneQuick' : 'editMember';
+                return `
                 <tr>
                   <td style="color:var(--txt-muted);font-size:0.82rem">${i + 1}</td>
-                  <td><a href="#" onclick="editMember(this.dataset.uid);return false;" data-uid="${r.member_uid}" style="font-weight:600">${r.member_name || '—'}</a></td>
-                  <td><code style="font-size:0.78rem">${r.member_uid}</code></td>
+                  <td><a href="#" onclick="${open}(this.dataset.uid);return false;" data-uid="${esc(r.member_uid)}" style="font-weight:600">${esc(r.member_name || '—')}</a>
+                    ${isChild ? '<span class="badge" style="font-size:0.7rem;background:var(--clr-saffron);color:#fff;margin-left:4px">Sant-Su (by parent)</span>' : ''}</td>
+                  <td><code style="font-size:0.78rem">${esc(r.member_uid)}</code></td>
+                  <td style="font-size:0.82rem">${esc(r.edited_by || '—')}</td>
                   <td style="font-size:0.82rem;white-space:nowrap">${fmt(r.edited_at)}</td>
-                  <td style="font-size:0.82rem;color:var(--txt-muted)">${r.fields_changed || '—'}</td>
-                </tr>`).join('')}
+                  <td style="font-size:0.82rem;color:var(--txt-muted)">${esc(r.fields_changed || '—')}</td>
+                </tr>`;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -1670,11 +1676,11 @@ function editMember(uid, isSelfEdit = false) {
            style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
         ${canUnlock ? fld('em_uid', 'UID', m.uid) : frozen('UID', m.uid)}
         ${frozen('Full Name', m.name)}
-        ${selP('em_category', 'Category', m.category, [
+        ${canUnlock ? selP('em_category', 'Category', m.category, [
           '', 'Initiated', 'Jigyasu',
           { value: 'Superhumane', label: 'Superhumane (Children)' },
           'Others', 'Other Branch'
-        ], true)}
+        ], true) : frozen('Category', m.category)}
         ${canUnlock ? selP('em_gender', 'Gender', m.gender, ['','Male','Female','Other'], true) : frozen('Gender', m.gender)}
         <input id="em_doi" type="hidden" value="${m.dateOfInitiation || ''}" />
         ${canUnlock ? fld('em_dob', 'Date of Birth', m.dateOfBirth, 'date') : frozen('Date of Birth', dt(m.dateOfBirth), '', 'date')}
