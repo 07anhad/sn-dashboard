@@ -561,7 +561,7 @@ _PUBLIC_ENDPOINTS = {
 # Anything not listed here or above is admin-only, so new endpoints are safe by default.
 _MEMBER_ENDPOINTS = {
     'get_zones', 'get_member_types', 'get_members', 'get_announcements', 'get_esatsang',
-    'dashboard_stats', 'all_superhumane', 'get_reg_links', 'my_children',
+    'dashboard_stats', 'all_superhumane', 'get_reg_links', 'my_children', 'update_my_child',
     'change_password', 'claim_member',
 }
 
@@ -1169,7 +1169,7 @@ def get_member_types():
 def get_member_edit_log():
     limit = min(int(request.args.get('limit', 200)), 500)
     rows  = query(
-        "SELECT id, member_uid, member_name, edited_by, edited_at, fields_changed "
+        "SELECT id, member_uid, member_name, edited_by, edited_at, fields_changed, record_type "
         "FROM member_edit_log ORDER BY edited_at DESC LIMIT %s",
         (limit,)
     )
@@ -1260,7 +1260,7 @@ MEMBER_COLUMN_MAP = [
 
 # Payload keys a member can never change on their own profile (shown frozen or hidden in the UI).
 SELF_EDIT_LOCKED_KEYS = {
-    'uid', 'name', 'gender', 'status', 'dateOfBirth', 'dateOfInitiation',
+    'uid', 'name', 'gender', 'category', 'status', 'dateOfBirth', 'dateOfInitiation',
     'dateOfFirstInitiation', 'dateOfSecondInitiation', 'bslno', 'commGridCode',
     'dorYouth', 'dateOfInitiationNew', 'dateTransferIn', 'transferFromBranch',
     'dateTransferOut', 'transferToBranch', 'dateOfExpire',
@@ -2381,6 +2381,64 @@ def my_children():
                 d[k] = v.isoformat()
         children.append(d)
     return jsonify({'ok': True, 'children': children})
+
+
+# Sant-Su fields a parent may change for their own child; identity and scheme fields stay admin-only.
+CHILD_PARENT_EDITABLE = [
+    ('address', 'Address', 'text'),
+    ('father_name', 'Father Name', 'text'), ('father_contact', 'Father Contact', 'phone'),
+    ('father_doi', 'Father DOI', 'date'),
+    ('mother_name', 'Mother Name', 'text'), ('mother_contact', 'Mother Contact', 'phone'),
+    ('mother_doi', 'Mother DOI', 'date'),
+    ('grandfather_name', 'Grandfather Name', 'text'), ('grandfather_uid', 'Grandfather UID', 'text'),
+    ('grandfather_contact', 'Grandfather Contact', 'phone'),
+    ('grandmother_name', 'Grandmother Name', 'text'), ('grandmother_uid', 'Grandmother UID', 'text'),
+    ('grandmother_contact', 'Grandmother Contact', 'phone'),
+]
+
+
+@app.route('/api/my-children/<uid>', methods=['PUT'])
+def update_my_child(uid):
+    parent_uid = (_session_member_uid() or '').strip()
+    if not parent_uid:
+        return jsonify({'ok': False, 'error': 'Your account is not linked to a member record.'}), 403
+    child = query(
+        "SELECT * FROM superhumane_details WHERE uid=%s AND (father_uid=%s OR mother_uid=%s)",
+        (uid, parent_uid, parent_uid), one=True
+    )
+    if not child:
+        audit('CHILD_EDIT_DENIED', f"child_uid={uid} parent_uid={parent_uid}")
+        return jsonify({'ok': False, 'error': 'You can only edit your own children.'}), 403
+
+    d = request.json or {}
+    sets, vals, changed = [], [], []
+    for col, label, kind in CHILD_PARENT_EDITABLE:
+        if col not in d:
+            continue
+        new = str(d.get(col) or '').strip()
+        if kind == 'phone' and new and not re.fullmatch(r'\d{10}', new):
+            return jsonify({'ok': False, 'error': f'{label} must be exactly 10 digits.'}), 400
+        if kind == 'date' and new and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', new):
+            return jsonify({'ok': False, 'error': f'{label} is not a valid date.'}), 400
+        old = child.get(col)
+        old = str(old)[:10] if kind == 'date' and old else str(old or '').strip()
+        if new == old:
+            continue
+        sets.append(f"{col}=%s")
+        vals.append(new or None)
+        changed.append(label)
+
+    if not changed:
+        return jsonify({'ok': True, 'changed': []})
+
+    execute(f"UPDATE superhumane_details SET {', '.join(sets)} WHERE uid=%s", (*vals, uid))
+    execute(
+        "INSERT INTO member_edit_log (member_uid, member_name, edited_by, fields_changed, record_type) "
+        "VALUES (%s,%s,%s,%s,'child')",
+        (uid, child.get('name'), _caller_username(), ', '.join(changed))
+    )
+    audit('PARENT_EDIT_CHILD', f"child_uid={uid} parent_uid={parent_uid} fields={', '.join(changed)}")
+    return jsonify({'ok': True, 'changed': changed})
 
 
 @app.route('/api/all-superhumane')
