@@ -490,6 +490,8 @@ CREATE TABLE IF NOT EXISTS member_edit_log (
     fields_changed TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_mel_edited_at ON member_edit_log (edited_at DESC);
+-- 'member' = own profile edit, 'child' = a parent editing their Sant-Su child.
+ALTER TABLE member_edit_log ADD COLUMN IF NOT EXISTS record_type VARCHAR(20) NOT NULL DEFAULT 'member';
 
 -- Admin edits to member records (who edited whose data, and what changed).
 CREATE TABLE IF NOT EXISTS admin_edit_log (
