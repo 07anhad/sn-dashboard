@@ -137,6 +137,7 @@ async function loadAllData() {
       spouseName: composeName(m.spouse_title, m.spouse_first_name, m.spouse_middle_name, m.spouse_last_name),
       // status (kept for existing filter/badge compat)
       status: m.record_status || 'Active',
+      deactivationRemark: m.deactivation_remark,
       approvalStatus: 'Approved',
       joinDate: m.date_of_initiation,
       zone: m.city,
@@ -247,6 +248,7 @@ async function reloadMembers() {
     motherName: composeName(m.mother_title, m.mother_first_name, m.mother_middle_name, m.mother_last_name),
     spouseName: composeName(m.spouse_title, m.spouse_first_name, m.spouse_middle_name, m.spouse_last_name),
     status: m.record_status || 'Activated',
+    deactivationRemark: m.deactivation_remark,
     approvalStatus: 'Approved', joinDate: m.date_of_initiation, zone: m.city,
     type: (m.sant_su_member === 'Y' ? 'Sant Su' :
            m.mahila_association_member === 'Y' ? 'Initiated Ladies Member' :
