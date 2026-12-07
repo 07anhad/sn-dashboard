@@ -509,6 +509,8 @@ CREATE INDEX IF NOT EXISTS idx_ael_edited_at ON admin_edit_log (edited_at DESC);
 ALTER TABLE member_details ADD COLUMN IF NOT EXISTS father_country VARCHAR(100);
 ALTER TABLE member_details ADD COLUMN IF NOT EXISTS mother_country VARCHAR(100);
 ALTER TABLE member_details ADD COLUMN IF NOT EXISTS spouse_country VARCHAR(100);
+-- Why an admin deactivated the member (transfer out, expired, ...); cleared on reactivation.
+ALTER TABLE member_details ADD COLUMN IF NOT EXISTS deactivation_remark TEXT;
 
 -- ═══════════════════════════════════════════════════════════════════
 -- Identity migration — member_details.uid is the permanent identifier.
