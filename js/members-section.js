@@ -424,6 +424,7 @@ function _renderMembersListTab() {
               <th style="min-width:140px">Transfer To</th>
               <th style="min-width:105px">Date of Expire</th>
               <th style="min-width:105px">Record Status</th>
+              <th style="min-width:220px">Remark</th>
             </tr>
           </thead>
           <tbody id="membersTableBody"></tbody>
@@ -1206,6 +1207,7 @@ function memberRow(m) {
       <td style="font-size:0.82rem">${v(m.transferToBranch)}</td>
       ${d(m.dateOfExpire)}
       <td>${statusBadge}</td>
+      <td style="font-size:0.82rem">${isExpired ? esc(m.deactivationRemark || '') : ''}</td>
     </tr>
   `;
 }
