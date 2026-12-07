@@ -80,8 +80,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (attLink) attLink.querySelector('span:last-child').textContent = 'Attendance / Haazri';
   }
 
-  // Render initial section
-  navigateTo('dashboard');
+  // Render initial section — personal-link visitors land straight on their profile.
+  navigateTo(_onPersonalLink() ? 'members' : 'dashboard');
 });
 
 // ── Navigate to a section ──────────────────
