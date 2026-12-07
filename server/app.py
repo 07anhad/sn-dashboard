@@ -1346,7 +1346,7 @@ def update_member(uid):
             ('profession', 'profession', 'Profession'),
             ('professionCode', 'profession_code', 'Profession Code'),
             ('commGridCode', 'communication_grid_code', 'Comm. Grid Code'),
-            ('mahila', 'mahila_association_member', 'Mahila'),
+            ('mahila', 'mahila_association_member', 'Mahila Association'),
             ('youth', 'youth_member', 'Youth'),
             ('assocYouth', 'associate_youth_member', 'Associate Youth'),
             ('jrPreInit', 'junior_pre_initiate_member', 'Jr. Pre-Initiate'),
@@ -1439,11 +1439,17 @@ def update_member(uid):
     # Admin full update below
     d = request.json
 
-    # Status-only update (toggle activate/deactivate)
-    if set(d.keys()) <= {'status'}:
-        execute("UPDATE member_details SET record_status=%s WHERE uid=%s",
-                (d.get('status', 'Activated'), uid))
-        audit('UPDATE_MEMBER_STATUS', f"uid={uid} status={d.get('status','Activated')}")
+    # Status-only update (activate/deactivate). Deactivating needs a remark (transfer out, expired, ...).
+    if d and set(d.keys()) <= {'status', 'statusRemark'}:
+        status = (d.get('status') or 'Activated').strip()
+        remark = (d.get('statusRemark') or '').strip()[:500]
+        if status != 'Activated' and not remark:
+            return jsonify({'ok': False, 'error': 'Please enter a remark for deactivating this member.'}), 400
+        row = query("SELECT name FROM member_details WHERE uid=%s", (uid,), one=True) or {}
+        execute("UPDATE member_details SET record_status=%s, deactivation_remark=%s WHERE uid=%s",
+                (status, remark if status != 'Activated' else None, uid))
+        audit('UPDATE_MEMBER_STATUS', f"uid={uid} status={status} remark={remark}")
+        _log_admin_edit(uid, row.get('name'), f"Record Status → {status}" + (f" (Remark: {remark})" if remark else ''))
         return jsonify({'ok': True})
 
     # Full field update (partial: only fields the form sent are written)
@@ -1476,16 +1482,21 @@ def update_member(uid):
         return s.split('T')[0] if 'T' in s else s
     changed = [c for c in after if c != 'uid' and _norm(before.get(c)) != _norm(after.get(c))]
     if changed:
-        cu = _caller_username()
-        urow = query("SELECT name FROM users WHERE LOWER(username)=%s", (cu.lower(),), one=True)
-        da = _designated_admin(cu, urow['name'] if urow else None)
-        admin_name = (da['name'] if da else (urow['name'] if urow else cu)) or cu
-        execute(
-            "INSERT INTO admin_edit_log (member_uid, member_name, admin_username, admin_name, fields_changed) "
-            "VALUES (%s,%s,%s,%s,%s)",
-            (uid, d.get('name') or after.get('name'), cu, admin_name, ', '.join(changed))
-        )
+        _log_admin_edit(uid, d.get('name') or after.get('name'), ', '.join(changed))
     return jsonify({'ok': True})
+
+
+def _log_admin_edit(member_uid, member_name, fields_changed):
+    """Record which admin changed which member (superadmin "Admin Edits" log)."""
+    cu = _caller_username()
+    urow = query("SELECT name FROM users WHERE LOWER(username)=%s", (cu.lower(),), one=True)
+    da = _designated_admin(cu, urow['name'] if urow else None)
+    admin_name = (da['name'] if da else (urow['name'] if urow else cu)) or cu
+    execute(
+        "INSERT INTO admin_edit_log (member_uid, member_name, admin_username, admin_name, fields_changed) "
+        "VALUES (%s,%s,%s,%s,%s)",
+        (member_uid, member_name, cu, admin_name, fields_changed)
+    )
 
 @app.route('/api/members/<uid>', methods=['DELETE'])
 def delete_member(uid):
