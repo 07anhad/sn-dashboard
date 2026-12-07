@@ -360,7 +360,7 @@ function _renderMembersListTab() {
               <th style="min-width:200px">Address Line 1</th>
               <th style="min-width:180px">Address Line 2</th>
               <th style="min-width:180px">Address Line 3</th>
-              <th style="min-width:60px">Mahila</th>
+              <th style="min-width:60px">Mahila Association</th>
               <th style="min-width:60px">Youth</th>
               <th style="min-width:75px">Assoc Youth</th>
               <th style="min-width:75px">Jr Pre-Init</th>
@@ -1084,7 +1084,7 @@ function memberRow(m) {
   const statusBadge = m.status === 'Activated'
     ? '<span class="badge badge-success">Activated</span>'
     : m.status === 'Deactivated'
-      ? '<span class="badge badge-gray">Deactivated</span>'
+      ? `<span class="badge badge-gray" title="${esc(m.deactivationRemark || '')}">Deactivated</span>`
       : m.status
         ? `<span class="badge badge-gray">${m.status}</span>`
         : '';
@@ -1425,6 +1425,7 @@ function viewMember(uid) {
         ${mf('UID', m.uid)} ${mf('BSL No.', m.bslno)}
         ${mf('Name', m.name)} ${mf('Category', m.category)} ${mf('Gender', m.gender)}
         ${mf('Marital Status', m.maritalStatus)} ${mf('Previous Branch', m.previousBranch)} ${mf('Record Status', m.status)}
+        ${m.status === 'Deactivated' ? mf('Deactivation Remark', esc(m.deactivationRemark || '')) : ''}
         ${mf('SN/EXT', m.snExt)} ${mf('Ashram', m.ashram)} ${mf('Branch I.D. Card', m.branchIdCard)}
       </div>
       <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Initiation Dates</div>
@@ -1656,6 +1657,7 @@ function editMember(uid, isSelfEdit = false) {
       <button class="edit-tab active"        onclick="switchEditTab('mandatory',this)">Mandatory (Form A)</button>
       <button class="edit-tab"               onclick="switchEditTab('personal',this)">Personal</button>
       <button class="edit-tab"               onclick="switchEditTab('professional',this)">Professional</button>
+      <button class="edit-tab"               onclick="switchEditTab('seva',this)">Seva</button>
       <button class="edit-tab"               onclick="switchEditTab('flags',this)">Flags</button>
       <button class="edit-tab"               onclick="switchEditTab('family',this)">Family</button>
       ${canUnlock ? `<button class="edit-tab"     onclick="switchEditTab('admin',this)">Admin / Transfer</button>` : ''}
@@ -1727,7 +1729,12 @@ function editMember(uid, isSelfEdit = false) {
         ${fld('em_org',       'Organization',     m.organization)}
         ${fld('em_prof',      'Profession',       m.profession)}
         ${fld('em_profCode',  'Profession Code',  m.professionCode)}
-        ${canUnlock ? fld('em_commGrid', 'Comm. Grid Code', m.commGridCode) : ''}
+        ${canUnlock ? fld('em_commGrid', 'Comm. Grid Code', m.commGridCode) : frozen('Comm. Grid Code', m.commGridCode)}
+      </div>
+
+      <!-- ── SEVA ───────────────────────────── -->
+      <div id="etab-seva" class="etab-pane" data-display="grid"
+           style="display:none;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
         <div style="grid-column:1/-1;font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:8px 0 2px">Seva Interests</div>
         <div class="seva-opts" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px">
           ${SEVA_OPTIONS.map(val => `<label class="seva-opt" style="display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.78rem;cursor:pointer">
@@ -1739,7 +1746,7 @@ function editMember(uid, isSelfEdit = false) {
       <!-- ── FLAGS ─────────────────────────── -->
       <div id="etab-flags" class="etab-pane" data-display="block" style="display:none;">
         <div class="edit-grid-flags" style="display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-sm);">
-          ${ynN('em_mahila',    'Mahila',          m.mahila)}
+          ${ynN('em_mahila',    'Mahila Association', m.mahila)}
           ${ynN('em_youth',     'Youth',           m.youth)}
           ${ynN('em_assocYouth','Associate Youth',  m.assocYouth)}
           ${ynN('em_jrPreInit', 'Jr. Pre-Initiate', m.jrPreInit)}
@@ -1974,6 +1981,11 @@ async function toggleMemberActive(uid) {
     </div>
     <p>${action} <strong>${m.name}</strong> (${m.uid})?<br/>
     <span style="color:var(--txt-muted);font-size:0.85rem;">The record will be kept in the database — only marked ${newStatus.toLowerCase()}.</span></p>
+    ${newStatus === 'Deactivated' ? `
+    <div class="form-field" style="margin-top:var(--sp-md)">
+      <label>Remark <span style="color:var(--clr-red)">*</span></label>
+      <textarea id="deactRemark" rows="3" maxlength="500"></textarea>
+    </div>` : ''}
     <div style="margin-top:var(--sp-lg);display:flex;gap:var(--sp-sm);justify-content:flex-end">
       <button class="btn btn-outline" onclick="closeForcedModal()">Cancel</button>
       <button id="confirmToggleBtn" class="btn ${newStatus === 'Deactivated' ? 'btn-danger' : 'btn-saffron'}" onclick="confirmToggleMember('${uid}', '${newStatus}')">${action}</button>
@@ -1984,10 +1996,17 @@ async function toggleMemberActive(uid) {
 async function confirmToggleMember(uid, newStatus) {
   const m = MEMBERS.find(x => x.uid === uid);
   if (!m) return;
+  const remarkEl = document.getElementById('deactRemark');
+  const remark   = (remarkEl?.value || '').trim();
+  if (newStatus === 'Deactivated' && !remark) {
+    showToast('Please enter a remark.', 'error');
+    remarkEl?.focus();
+    return;
+  }
   const btn = document.getElementById('confirmToggleBtn');
   setButtonLoading(btn, true, newStatus === 'Deactivated' ? 'Deactivating…' : 'Reactivating…');
   try {
-    await apiPut('/api/members/' + uid, { status: newStatus });
+    await apiPut('/api/members/' + uid, newStatus === 'Deactivated' ? { status: newStatus, statusRemark: remark } : { status: newStatus });
     await reloadMembers();
     await reloadDashStats();
     renderCache.delete('dashboard');
@@ -2111,7 +2130,7 @@ function exportMembers() {
     ['Address Line 1',            m => m.addressLine1],
     ['Address Line 2',            m => m.addressLine2],
     ['Address Line 3',            m => m.addressLine3],
-    ['Mahila',                    m => m.mahila],
+    ['Mahila Association',        m => m.mahila],
     ['Youth',                     m => m.youth],
     ['Associate Youth',           m => m.assocYouth],
     ['Jr Pre-Initiate',           m => m.jrPreInit],
@@ -2225,7 +2244,8 @@ function getFormA() {
   ];
 
   const header = COLS.map(([h]) => esc(h)).join(',');
-  const rows   = membersData.map(m => COLS.map(([, fn]) => esc(fn(m))).join(','));
+  const active = membersData.filter(m => (m.status || '').toLowerCase() !== 'deactivated');
+  const rows   = active.map(m => COLS.map(([, fn]) => esc(fn(m))).join(','));
   const csv    = [header, ...rows].join('\r\n');
 
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -2233,7 +2253,8 @@ function getFormA() {
   const a    = document.createElement('a');
   a.href = url; a.download = 'form_a.csv'; a.click();
   URL.revokeObjectURL(url);
-  showToast(`Form A exported for ${membersData.length} members!`, 'success');
+  const skipped = membersData.length - active.length;
+  showToast(`Form A exported for ${active.length} members` + (skipped ? ` (${skipped} deactivated left out)` : '') + '!', 'success');
 }
 
 // ── Upload Members Excel/CSV ────────────────
