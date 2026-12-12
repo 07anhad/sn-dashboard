@@ -1,7 +1,7 @@
 """
 app.py — Flask server: serves static frontend + REST API
 """
-import os, sys, logging, shutil, smtplib, re, random, json, secrets, hmac, html, time, threading
+import os, sys, logging, shutil, smtplib, re, random, json, secrets, hmac, html, time, threading, base64, io
 import datetime as _dt
 from collections import defaultdict, deque
 from email.mime.text import MIMEText
@@ -201,7 +201,7 @@ _req_logger = _make_logger('requests', 'requests.log', keep=14)
 _err_logger = _make_logger('errors',   'errors.log',   keep=90)
 
 # Request bodies are logged to help debugging; these keys must never appear.
-_SECRET_KEYS = {'password', 'newpassword', 'confirm', 'code', 'token', 'secret'}
+_SECRET_KEYS = {'password', 'newpassword', 'confirm', 'code', 'token', 'secret', 'photo', 'image'}
 
 
 def _safe_body():
@@ -562,6 +562,7 @@ _PUBLIC_ENDPOINTS = {
 _MEMBER_ENDPOINTS = {
     'get_zones', 'get_member_types', 'get_members', 'get_announcements', 'get_esatsang',
     'dashboard_stats', 'all_superhumane', 'get_reg_links', 'my_children', 'update_my_child',
+    'get_member_photo', 'set_member_photo', 'delete_member_photo',
     'change_password', 'claim_member',
 }
 
@@ -1304,6 +1305,8 @@ def update_member(uid):
         if caller_uid != uid.strip():
             audit('SELF_EDIT_DENIED', f"uid={uid} caller={caller_username} caller_uid={caller_uid} reason=uid_mismatch")
             return jsonify({'ok': False, 'error': 'Unauthorized: you can only edit your own profile'}), 403
+        if not (query("SELECT photo_file FROM member_details WHERE uid=%s", (uid,), one=True) or {}).get('photo_file'):
+            return jsonify({'ok': False, 'error': 'Photo is required. Please upload your photo.'}), 400
 
         # Fetch current values BEFORE the update so we can diff them.
         # (payload key, member_details column, human label) — covers every editable field.
@@ -1313,11 +1316,11 @@ def update_member(uid):
             ('gender', 'gender', 'Gender'),
             ('maritalStatus', 'marital_status', 'Marital Status'),
             ('previousBranch', 'previous_branch', 'Previous Branch'),
-            ('bslno', 'bsl', 'BSL No.'),
+            ('bslno', 'bsl', 'BSL (Branch Serial Number)'),
             ('status', 'record_status', 'Record Status'),
             ('dateOfInitiation', 'date_of_initiation', 'Date of Initiation'),
             ('dateOfBirth', 'date_of_birth', 'Date of Birth'),
-            ('dateOfRegistration', 'date_of_registration_jigyasu', 'Date of Reg. (Jigyasu)'),
+            ('dateOfRegistration', 'date_of_registration_jigyasu', 'Date of Jigyasu'),
             ('dateOfFirstInitiation', 'date_of_first_initiation', 'Date of 1st Initiation'),
             ('dateOfSecondInitiation', 'date_of_second_initiation', 'Date of 2nd Initiation'),
             ('bloodGroup', 'blood_group', 'Blood Group'),
@@ -1349,10 +1352,10 @@ def update_member(uid):
             ('mahila', 'mahila_association_member', 'Mahila Association'),
             ('youth', 'youth_member', 'Youth'),
             ('assocYouth', 'associate_youth_member', 'Associate Youth'),
-            ('jrPreInit', 'junior_pre_initiate_member', 'Jr. Pre-Initiate'),
-            ('srPreInit', 'senior_pre_initiate_member', 'Sr. Pre-Initiate'),
+            ('jrPreInit', 'junior_pre_initiate_member', 'Jr. Pre-Initiate (12-15)'),
+            ('srPreInit', 'senior_pre_initiate_member', 'Sr. Pre-Initiate (15-18)'),
             ('crc', 'crc_member', 'CRC'),
-            ('cca', 'cca_member', 'CCA'),
+            ('cca', 'cca_member', 'Associate Satsangis'),
             ('santSu', 'sant_su_member', 'Sant-Su'),
             ('neeFirst', 'nee_first_name', 'Nee First Name'),
             ('neeMiddle', 'nee_middle_name', 'Nee Middle Name'),
@@ -1498,6 +1501,122 @@ def _log_admin_edit(member_uid, member_name, fields_changed):
         (member_uid, member_name, cu, admin_name, fields_changed)
     )
 
+
+# ═══════════════════════════════════════════
+# MEMBER PHOTOS — re-encoded JPEGs outside the web root, served only to the member and admins
+# ═══════════════════════════════════════════
+PHOTO_DIR = os.environ.get('PHOTO_DIR') or os.path.join(ROOT, 'uploads', 'photos')
+os.makedirs(PHOTO_DIR, exist_ok=True)
+_PHOTO_MAX_BYTES = 5 * 1024 * 1024
+_PHOTO_MAX_SIDE  = 800
+_PHOTO_DATA_URL  = re.compile(r'^data:image/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$')
+_PHOTO_NAME      = re.compile(r'^[0-9a-f]{32}\.jpg$')
+
+
+def _save_photo(data_url):
+    """Store an uploaded data-URL image and return its file name. It is re-encoded as a plain JPEG,
+    which drops EXIF/GPS data and rejects anything that isn't really an image."""
+    from PIL import Image, ImageOps
+    m = _PHOTO_DATA_URL.match(data_url or '')
+    if not m:
+        raise ValueError('Please choose a JPG or PNG photo.')
+    try:
+        raw = base64.b64decode(m.group(1))
+    except Exception:
+        raise ValueError('The photo could not be read. Please try another one.')
+    if len(raw) > _PHOTO_MAX_BYTES:
+        raise ValueError('The photo is too large (max 5 MB).')
+    Image.MAX_IMAGE_PIXELS = 40_000_000
+    name = secrets.token_hex(16) + '.jpg'
+    try:
+        with Image.open(io.BytesIO(raw)) as img:
+            out = ImageOps.exif_transpose(img).convert('RGB')
+            out.thumbnail((_PHOTO_MAX_SIDE, _PHOTO_MAX_SIDE))
+            out.save(os.path.join(PHOTO_DIR, name), 'JPEG', quality=85, optimize=True)
+    except Exception:
+        raise ValueError('The photo could not be read. Please try another one.')
+    return name
+
+
+def _remove_photo(name):
+    if name and _PHOTO_NAME.match(name):
+        try:
+            os.remove(os.path.join(PHOTO_DIR, name))
+        except OSError:
+            pass
+
+
+def _send_photo(name):
+    if not name or not _PHOTO_NAME.match(name) or not os.path.isfile(os.path.join(PHOTO_DIR, name)):
+        return jsonify({'ok': False, 'error': 'No photo.'}), 404
+    resp = send_from_directory(PHOTO_DIR, name, mimetype='image/jpeg')
+    resp.headers['Cache-Control'] = 'private, max-age=86400'
+    return resp
+
+
+def _can_access_photo(uid):
+    return _is_admin_session() or (_session_member_uid() or '').strip() == uid
+
+
+def _log_photo_change(uid, member_name, what):
+    if _is_admin_session() and (_session_member_uid() or '').strip() != uid:
+        _log_admin_edit(uid, member_name, what)
+    else:
+        execute(
+            "INSERT INTO member_edit_log (member_uid, member_name, edited_by, fields_changed) VALUES (%s,%s,%s,%s)",
+            (uid, member_name, _caller_username(), what)
+        )
+    audit('MEMBER_PHOTO', f"uid={uid} {what}")
+
+
+@app.route('/api/members/<uid>/photo', methods=['GET'])
+def get_member_photo(uid):
+    if not _can_access_photo(uid):
+        return jsonify({'ok': False, 'error': 'You do not have permission to do that.'}), 403
+    row = query("SELECT photo_file FROM member_details WHERE uid=%s", (uid,), one=True) or {}
+    return _send_photo(row.get('photo_file'))
+
+
+@app.route('/api/members/<uid>/photo', methods=['PUT'])
+def set_member_photo(uid):
+    if not _can_access_photo(uid):
+        return jsonify({'ok': False, 'error': 'You do not have permission to do that.'}), 403
+    member = query("SELECT name, photo_file FROM member_details WHERE uid=%s", (uid,), one=True)
+    if not member:
+        return jsonify({'ok': False, 'error': 'Member not found.'}), 404
+    try:
+        name = _save_photo((request.json or {}).get('image'))
+    except ValueError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
+    row = execute(
+        "UPDATE member_details SET photo_file=%s, photo_updated_at=NOW() WHERE uid=%s RETURNING photo_updated_at",
+        (name, uid), returning=True
+    )
+    _remove_photo(member['photo_file'])
+    _log_photo_change(uid, member['name'], 'Photo updated')
+    return jsonify({'ok': True, 'photo_updated_at': str(row['photo_updated_at'])})
+
+
+@app.route('/api/members/<uid>/photo', methods=['DELETE'])
+def delete_member_photo(uid):
+    # Photo is mandatory for members: they can replace it, only an admin can remove it.
+    if not _is_admin_session():
+        return jsonify({'ok': False, 'error': 'Photo is required. Use Change Photo to replace it.'}), 403
+    member = query("SELECT name, photo_file FROM member_details WHERE uid=%s", (uid,), one=True)
+    if not member:
+        return jsonify({'ok': False, 'error': 'Member not found.'}), 404
+    if member['photo_file']:
+        execute("UPDATE member_details SET photo_file=NULL, photo_updated_at=NOW() WHERE uid=%s", (uid,))
+        _remove_photo(member['photo_file'])
+        _log_photo_change(uid, member['name'], 'Photo removed')
+    return jsonify({'ok': True})
+
+
+@app.route('/api/pending-members/<int:id>/photo')
+def get_pending_photo(id):
+    row = query("SELECT photo_file FROM pending_members WHERE id=%s", (id,), one=True) or {}
+    return _send_photo(row.get('photo_file'))
+
 @app.route('/api/members/<uid>', methods=['DELETE'])
 def delete_member(uid):
     execute("DELETE FROM members WHERE uid=%s", (uid,))
@@ -1576,8 +1695,15 @@ def submit_registration(code):
     if not name:
         return jsonify({'ok': False, 'error': 'Name is required.'}), 400
 
+    if not d.get('photo'):
+        return jsonify({'ok': False, 'error': 'Photo is required.'}), 400
+    try:
+        photo_file = _save_photo(d['photo'])
+    except ValueError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
+
     n = lambda k: d.get(k) or None
-    execute("""
+    new_row = execute("""
         INSERT INTO pending_members (
             reg_link_code, name, member_type, gender, marital_status, previous_branch,
             uid, date_of_initiation, date_of_registration_jigyasu,
@@ -1612,7 +1738,7 @@ def submit_registration(code):
             %s,%s,%s,%s,%s,%s,
             %s,%s,%s,%s,%s,%s,
             %s,%s
-        )
+        ) RETURNING id
     """, (
         code, name, n('memberType'), n('gender'), n('maritalStatus'), n('previousBranch'),
         n('uid'), n('dateOfInitiation'), n('dateOfRegistrationJigyasu'),
@@ -1634,7 +1760,9 @@ def submit_registration(code):
         n('ref1Name'), n('ref1Address'), n('ref1Email'), n('ref1Phone'), n('ref1Branch'), n('ref1Relation'),
         n('ref2Name'), n('ref2Address'), n('ref2Email'), n('ref2Phone'), n('ref2Branch'), n('ref2Relation'),
         n('notes'), n('sevaInterests')
-    ))
+    ), returning=True)
+    if photo_file:
+        execute("UPDATE pending_members SET photo_file=%s WHERE id=%s", (photo_file, new_row['id']))
     execute("UPDATE reg_links SET used_count=used_count+1 WHERE code=%s", (code,))
     audit('REGISTRATION_SUBMIT', f"code={code} name={name}")
     return jsonify({'ok': True, 'message': 'Registration submitted successfully! An administrator will review your details.'}), 201
@@ -1763,6 +1891,9 @@ def approve_pending_member(id):
             row.get('seva_interests'),
             bsl, category, row.get('gender') or 'N/A', row.get('marital_status'), row.get('previous_branch')
         ))
+        if row.get('photo_file'):
+            execute("UPDATE member_details SET photo_file=%s, photo_updated_at=NOW() WHERE uid=%s",
+                    (row['photo_file'], uid))
     
     execute(
         "UPDATE pending_members SET status='approved', reviewed_at=NOW(), reviewed_by=%s WHERE id=%s",
@@ -1816,7 +1947,7 @@ def approve_pending_member(id):
       <!-- Personal Details -->
       <p style="margin:0 0 8px;font-weight:600;color:#1a2d5a;font-size:0.85rem;text-transform:uppercase;letter-spacing:.04em">Personal Details</p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:20px;background:#fafafa;border-radius:8px">
-        {_row('Member UID', uid)}
+        {_row('Member UID', '' if uid.startswith('PENDING-') else uid)}
         {_row('Branch Serial No.', bsl)}
         {_row('Member Type', category)}
         {_row('Full Name', _r('name'))}
@@ -1872,7 +2003,8 @@ def approve_pending_member(id):
 </html>"""
         )
 
-    return jsonify({'ok': True, 'uid': uid})
+    # Applicants without a UID get an internal placeholder key; it is never shown to anyone.
+    return jsonify({'ok': True, 'uid': '' if uid.startswith('PENDING-') else uid})
 
 @app.route('/api/pending-members/<int:id>/reject', methods=['POST'])
 def reject_pending_member(id):
