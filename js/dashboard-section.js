@@ -318,12 +318,12 @@ async function viewSuperhumaneQuick(uid) {
       <div style="width:48px;height:48px;border-radius:50%;background:var(--clr-saffron);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:700;flex-shrink:0;">${(c.name||'?').charAt(0).toUpperCase()}</div>
       <div>
         <div style="font-size:1.05rem;font-weight:700;">${sh(c.name)}</div>
-        <div style="font-size:0.8rem;color:var(--txt-muted);">UID: <code>${sh(c.uid)}</code> &nbsp;|&nbsp; ${sh(c.member_type || c.memberType)} &nbsp;|&nbsp; ${statusBadge}</div>
+        <div style="font-size:0.8rem;color:var(--txt-muted);">UID: <code>${sh(shownUid(c.uid))}</code> &nbsp;|&nbsp; ${sh(c.member_type || c.memberType)} &nbsp;|&nbsp; ${statusBadge}</div>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px 16px;font-size:0.84rem;">
       ${sec('Identity')}
-      ${rf('UID', c.uid)}  ${rf('BSL', c.bsl || c.bslno)}  ${rf('Phase', c.phase)}  ${rf('Branch', c.branch)}
+      ${rf('UID', shownUid(c.uid))}  ${rf('BSL', c.bsl || c.bslno)}  ${rf('Phase', c.phase)}  ${rf('Branch', c.branch)}
       ${rf('Gender', c.gender === 'M' ? 'Male' : c.gender === 'F' ? 'Female' : c.gender)}
       ${rf('Member Type', c.member_type || c.memberType)}
       ${sec('Dates')}
