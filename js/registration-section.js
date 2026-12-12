@@ -121,9 +121,9 @@ function viewPending(id) {
       ? `<div style="margin-bottom:6px"><span style="color:var(--txt-muted);font-size:0.75rem">${label}</span><br/><span style="font-size:0.9rem">${val}</span></div>`
       : '';
     const sec = title => `<div style="grid-column:1/-1;color:var(--clr-saffron);font-size:0.72rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;border-bottom:1px solid var(--border);padding-bottom:3px;margin-top:6px">${title}</div>`;
-    const fatherName = [p.father_title, p.father_first_name, p.father_middle_name, p.father_last_name].filter(Boolean).join(' ');
-    const motherName = [p.mother_title, p.mother_first_name, p.mother_middle_name, p.mother_last_name].filter(Boolean).join(' ');
-    const spouseName = [p.spouse_title, p.spouse_first_name, p.spouse_middle_name, p.spouse_last_name].filter(Boolean).join(' ');
+    const fatherName = [p.father_title, p.father_first_name].filter(Boolean).join(' ');
+    const motherName = [p.mother_title, p.mother_first_name].filter(Boolean).join(' ');
+    const spouseName = [p.spouse_title, p.spouse_first_name].filter(Boolean).join(' ');
     const neeName   = [p.nee_first_name, p.nee_middle_name, p.nee_last_name].filter(Boolean).join(' ');
     const addr = [p.address_line1, p.address_line2, p.address_line3, p.city, p.state, p.pincode, p.country].filter(Boolean).join(', ');
     const memberships = ['mahila_association_member','youth_member','associate_youth_member',
@@ -136,6 +136,7 @@ function viewPending(id) {
         <button class="modal-close" onclick="closeForcedModal()">✕</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-sm) var(--sp-md);max-height:65vh;overflow-y:auto;padding-right:4px">
+        ${p.photo_file ? `<div style="grid-column:1/-1"><img src="/api/pending-members/${p.id}/photo" alt="" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid var(--clr-saffron)"/></div>` : ''}
         ${sec('Personal')}
         ${f('Full Name', p.name)}
         ${f('Date of Birth', p.date_of_birth)}
@@ -199,7 +200,7 @@ async function approvePending(id) {
     });
     const data = await res.json();
     if (data.ok) {
-      showToast('Approved! Member UID: ' + data.uid, 'success');
+      showToast('Approved!' + (data.uid ? ' Member UID: ' + data.uid : ''), 'success');
       await reloadMembers();
       renderCache.delete('registration');
       renderCache.delete('members');
