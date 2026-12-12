@@ -60,7 +60,7 @@ function renderChildrenCards(children) {
               ${statusBadge}
             </div>
             <div style="font-size:0.8rem;color:var(--txt-muted);margin-bottom:12px;">
-              UID: <code style="font-size:0.78rem;">${esc(c.uid || '—')}</code>
+              UID: <code style="font-size:0.78rem;">${esc(shownUid(c.uid) || '—')}</code>
               &nbsp;|&nbsp; ${esc(c.member_type || '—')}
               &nbsp;|&nbsp; BSL: ${esc(String(c.bsl || '—'))}
               &nbsp;|&nbsp; Phase ${c.phase || '—'}
@@ -143,7 +143,7 @@ function editMyChild(uid) {
     <div class="edit-scroll" style="overflow-y:auto;max-height:62vh;padding-right:4px;">
       <div class="etab-pane" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
         ${sec('Child')}
-        ${frozen('UID', c.uid)} ${frozen('Name', c.name)} ${frozen('Gender', gender)}
+        ${frozen('UID', shownUid(c.uid))} ${frozen('Name', c.name)} ${frozen('Gender', gender)}
         ${frozen('Date of Birth', d10(c.date_of_birth))} ${frozen('BSL', c.bsl)} ${frozen('Phase', c.phase)}
         <div style="grid-column:1/-1;font-size:0.72rem;color:var(--txt-muted);margin-bottom:4px">
           To change the frozen fields above, please contact the help desk.
