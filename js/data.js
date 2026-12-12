@@ -138,6 +138,7 @@ async function loadAllData() {
       // status (kept for existing filter/badge compat)
       status: m.record_status || 'Active',
       deactivationRemark: m.deactivation_remark,
+      hasPhoto: !!m.photo_file, photoUpdatedAt: m.photo_updated_at,
       approvalStatus: 'Approved',
       joinDate: m.date_of_initiation,
       zone: m.city,
@@ -145,7 +146,7 @@ async function loadAllData() {
              m.mahila_association_member === 'Y' ? 'Initiated Ladies Member' :
              m.youth_member === 'Y' ? 'YA Member' :
              m.crc_member === 'Y' ? 'CRC' :
-             m.cca_member === 'Y' ? 'CCA' :
+             m.cca_member === 'Y' ? 'Associate Satsangis' :
              m.junior_pre_initiate_member === 'Y' ? 'Jr. Pre Initiate' :
              m.senior_pre_initiate_member === 'Y' ? 'Sr. Pre Initiate' :
              'Initiated Gents Member'),
@@ -249,11 +250,12 @@ async function reloadMembers() {
     spouseName: composeName(m.spouse_title, m.spouse_first_name, m.spouse_middle_name, m.spouse_last_name),
     status: m.record_status || 'Activated',
     deactivationRemark: m.deactivation_remark,
+    hasPhoto: !!m.photo_file, photoUpdatedAt: m.photo_updated_at,
     approvalStatus: 'Approved', joinDate: m.date_of_initiation, zone: m.city,
     type: (m.sant_su_member === 'Y' ? 'Sant Su' :
            m.mahila_association_member === 'Y' ? 'Initiated Ladies Member' :
            m.youth_member === 'Y' ? 'YA Member' :
-           m.crc_member === 'Y' ? 'CRC' : m.cca_member === 'Y' ? 'CCA' :
+           m.crc_member === 'Y' ? 'CRC' : m.cca_member === 'Y' ? 'Associate Satsangis' :
            m.junior_pre_initiate_member === 'Y' ? 'Jr. Pre Initiate' :
            m.senior_pre_initiate_member === 'Y' ? 'Sr. Pre Initiate' : 'Initiated Gents Member'),
   }));
@@ -305,6 +307,39 @@ function formatDate(dateStr) {
 
 function formatCurrency(amount) {
   return '₹' + Number(amount).toLocaleString('en-IN');
+}
+
+// Members registered without a UID get an internal placeholder key (PENDING-n); never show it.
+function shownUid(uid) {
+  return uid && !String(uid).startsWith('PENDING-') ? uid : '';
+}
+
+function memberPhotoUrl(m) {
+  return m && m.hasPhoto
+    ? `/api/members/${encodeURIComponent(m.uid)}/photo?v=${encodeURIComponent(m.photoUpdatedAt || '')}`
+    : '';
+}
+
+// Shrink a chosen photo on the device before upload: quick on mobile data, and drops EXIF/GPS.
+async function resizeImageFile(file, maxSide = 800, quality = 0.85) {
+  if (!file) throw new Error('Please choose a photo.');
+  let src;
+  try {
+    src = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    src = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload  = () => resolve(img);
+      img.onerror = () => reject(new Error('This photo could not be read. Please choose a JPG or PNG.'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  const scale  = Math.min(1, maxSide / Math.max(src.width, src.height));
+  const canvas = document.createElement('canvas');
+  canvas.width  = Math.round(src.width * scale);
+  canvas.height = Math.round(src.height * scale);
+  canvas.getContext('2d').drawImage(src, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', quality);
 }
 
 function showToast(message, type = '') {
