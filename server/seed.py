@@ -195,6 +195,7 @@ if __name__ == '__main__':
 changes for member_links.py
 
 """
+"""
 member_links.py — personal login links for initiated members (https://snbranch.org/<token>).
 
 Used by app.py for link login, and as a CLI for admins:
@@ -430,7 +431,7 @@ def export_rows(base_url=DEFAULT_BASE_URL):
         if not r['token']:
             notes.append('No link yet — run "generate"')
         out.append({
-            'uid': r['uid'], 'name': _clean(r['name']), 'category': _clean(r['category']),
+            'uid': '' if str(r['uid']).startswith('PENDING-') else r['uid'], 'name': _clean(r['name']), 'category': _clean(r['category']),
             'father': father, 'phone': phone or '',
             'link': link_url(r['token'], base_url) if r['token'] else '', 'notes': notes,
         })
