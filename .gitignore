@@ -20,6 +20,12 @@ logs/
 # Local data (don't deploy sensitive Excel files)
 dataset/
 
+# Member login-link spreadsheets (contain working login links)
+exports/
+
+# Member photos (personal data; back up separately)
+uploads/
+
 # Environment variables
 .env
 .env.local
