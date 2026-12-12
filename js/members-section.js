@@ -110,6 +110,7 @@ function renderMembers() {
     const m = MEMBERS.find(x => x.uid === u?.memberUid);
     if (m) {
       renderSelfProfileInline(m);
+      _refreshSidebarAvatar();
     } else {
       renderClaimMemberPrompt(container);
     }
@@ -183,7 +184,7 @@ async function renderMemberEditLogTab() {
                   <td style="color:var(--txt-muted);font-size:0.82rem">${i + 1}</td>
                   <td><a href="#" onclick="${open}(this.dataset.uid);return false;" data-uid="${esc(r.member_uid)}" style="font-weight:600">${esc(r.member_name || '—')}</a>
                     ${isChild ? '<span class="badge" style="font-size:0.7rem;background:var(--clr-saffron);color:#fff;margin-left:4px">Sant-Su (by parent)</span>' : ''}</td>
-                  <td><code style="font-size:0.78rem">${esc(r.member_uid)}</code></td>
+                  <td><code style="font-size:0.78rem">${esc(shownUid(r.member_uid))}</code></td>
                   <td style="font-size:0.82rem">${esc(r.edited_by || '—')}</td>
                   <td style="font-size:0.82rem;white-space:nowrap">${fmt(r.edited_at)}</td>
                   <td style="font-size:0.82rem;color:var(--txt-muted)">${esc(r.fields_changed || '—')}</td>
@@ -234,7 +235,7 @@ async function renderAdminEditLogTab() {
                   <td style="color:var(--txt-muted);font-size:0.82rem">${i + 1}</td>
                   <td style="font-weight:600">${esc(r.admin_name || r.admin_username || '—')}</td>
                   <td><a href="#" onclick="editMember(this.dataset.uid);return false;" data-uid="${esc(r.member_uid)}" style="font-weight:600">${esc(r.member_name) || '—'}</a></td>
-                  <td><code style="font-size:0.78rem">${esc(r.member_uid)}</code></td>
+                  <td><code style="font-size:0.78rem">${esc(shownUid(r.member_uid))}</code></td>
                   <td style="font-size:0.82rem;white-space:nowrap">${fmt(r.edited_at)}</td>
                   <td style="font-size:0.82rem;color:var(--txt-muted)">${esc(r.fields_changed) || '—'}</td>
                 </tr>`).join('')}
@@ -328,10 +329,10 @@ function _renderMembersListTab() {
               <th style="min-width:52px;position:sticky;left:0;z-index:2;background:#f8faff">Actions</th>
               <th style="min-width:40px">SL</th>
               <th style="min-width:160px">UID</th>
-              <th style="min-width:60px">BSL</th>
+              <th style="min-width:60px" title="Branch Serial Number">BSL</th>
               <th style="min-width:180px">Name</th>
               <th style="min-width:105px">Date of Birth</th>
-              <th style="min-width:125px">Date of Reg. (Jigyasu)</th>
+              <th style="min-width:125px">Date of Jigyasu</th>
               <th style="min-width:115px">Date of 1st Init.</th>
               <th style="min-width:115px">Date of 2nd Init.</th>
               <th style="min-width:70px">SN/EXT</th>
@@ -355,18 +356,16 @@ function _renderMembersListTab() {
               <th style="min-width:160px">Designation</th>
               <th style="min-width:180px">Organization</th>
               <th style="min-width:150px">Profession</th>
-              <th style="min-width:90px">Prof. Code</th>
-              <th style="min-width:100px">Comm. Grid Code</th>
               <th style="min-width:200px">Address Line 1</th>
               <th style="min-width:180px">Address Line 2</th>
               <th style="min-width:180px">Address Line 3</th>
               <th style="min-width:60px">Mahila Association</th>
               <th style="min-width:60px">Youth</th>
               <th style="min-width:75px">Assoc Youth</th>
-              <th style="min-width:75px">Jr Pre-Init</th>
-              <th style="min-width:75px">Sr Pre-Init</th>
+              <th style="min-width:95px">Jr Pre-Init (12–15)</th>
+              <th style="min-width:95px">Sr Pre-Init (15–18)</th>
               <th style="min-width:50px">CRC</th>
-              <th style="min-width:50px">CCA</th>
+              <th style="min-width:90px">Associate Satsangis</th>
               <th style="min-width:65px">Sant-Su</th>
               <th style="min-width:90px">Nee First</th>
               <th style="min-width:90px">Nee Middle</th>
@@ -626,7 +625,7 @@ function renderSuperhumaneTable() {
         </div>
       </td>
       <td>${sh(c.sno)}</td>
-      <td><code style="font-size:0.78rem;color:var(--clr-navy-mid)">${sh(c.uid)}</code></td>
+      <td><code style="font-size:0.78rem;color:var(--clr-navy-mid)">${sh(shownUid(c.uid))}</code></td>
       <td><strong>${sh(c.name)}</strong></td>
       <td>${c.gender === 'M' ? 'Male' : c.gender === 'F' ? 'Female' : sh(c.gender)}</td>
       <td>${fmt(c.date_of_birth)}</td>
@@ -705,7 +704,7 @@ function exportSuperhumane() {
 
   const COLS = [
     ['S.No',              c => c.sno],
-    ['UID',               c => c.uid],
+    ['UID',               c => shownUid(c.uid)],
     ['Name',              c => c.name],
     ['Gender',            c => c.gender === 'M' ? 'Male' : c.gender === 'F' ? 'Female' : (c.gender || '')],
     ['Date of Birth',     c => fmt(c.date_of_birth)],
@@ -776,12 +775,12 @@ function viewSuperhumane(uid) {
       <div style="width:48px;height:48px;border-radius:50%;background:var(--clr-saffron);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:700;flex-shrink:0;">${(c.name||'?').charAt(0).toUpperCase()}</div>
       <div>
         <div style="font-size:1.05rem;font-weight:700;">${sh(c.name)}</div>
-        <div style="font-size:0.8rem;color:var(--txt-muted);">UID: <code>${sh(c.uid)}</code> &nbsp;|&nbsp; ${sh(c.member_type)} &nbsp;|&nbsp; ${statusBadge}</div>
+        <div style="font-size:0.8rem;color:var(--txt-muted);">UID: <code>${sh(shownUid(c.uid))}</code> &nbsp;|&nbsp; ${sh(c.member_type)} &nbsp;|&nbsp; ${statusBadge}</div>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px 16px;font-size:0.84rem;">
       ${sec('Identity')}
-      ${rf('UID', c.uid)}  ${rf('BSL', c.bsl)}  ${rf('Phase', c.phase)}  ${rf('Branch', c.branch)}
+      ${rf('UID', shownUid(c.uid))}  ${rf('BSL', c.bsl)}  ${rf('Phase', c.phase)}  ${rf('Branch', c.branch)}
       ${rf('Gender', c.gender === 'M' ? 'Male' : c.gender === 'F' ? 'Female' : c.gender)}
       ${rf('Member Type', c.member_type)}  ${rf('UID Check', c.uid_check)}  ${rf('Form Check', c.form_check)}
       ${sec('Dates')}
@@ -1092,7 +1091,8 @@ function memberRow(m) {
   const deactivateItem = isExpired
     ? `<button class="act-item act-warn" onclick="toggleMemberActive('${m.uid}');closeActMenus()">\u2191 Reactivate</button>`
     : `<button class="act-item act-delete" onclick="toggleMemberActive('${m.uid}');closeActMenus()">\u2298 Deactivate</button>`;
-  const v = (val) => val || '';
+  // Member data is user-editable, so escape it before it goes into admin HTML.
+  const v = (val) => (val || val === 0) ? esc(val) : '';
 
   const d = (val) => `<td style="font-size:0.82rem;white-space:nowrap">${formatDate(val)}</td>`;
   const yc = (val) => `<td style="text-align:center">${yesNo(val)}</td>`;
@@ -1110,7 +1110,7 @@ function memberRow(m) {
         </div>
       </td>
       <td>${v(m.sl)}</td>
-<td><code style="font-size:0.78rem;color:var(--clr-navy-mid)" ${m.uid?.startsWith('PENDING-') ? 'data-pending title="UID not yet assigned"' : ''}>${v(m.uid)}</code></td>
+<td><code style="font-size:0.78rem;color:var(--clr-navy-mid)" ${m.uid?.startsWith('PENDING-') ? 'data-pending title="UID not yet assigned"' : ''}>${v(shownUid(m.uid))}</code></td>
       <td>${v(m.bslno)}</td>
       <td><strong>${v(m.name)}</strong></td>
       ${d(m.dateOfBirth)}
@@ -1138,8 +1138,6 @@ function memberRow(m) {
       <td>${v(m.designation)}</td>
       <td>${v(m.organization)}</td>
       <td>${v(m.profession)}</td>
-      <td style="font-size:0.78rem">${v(m.professionCode)}</td>
-      <td style="font-size:0.78rem">${v(m.commGridCode)}</td>
       <td style="font-size:0.78rem">${v(m.addressLine1)}</td>
       <td style="font-size:0.78rem">${v(m.addressLine2)}</td>
       <td style="font-size:0.78rem">${v(m.addressLine3)}</td>
@@ -1267,142 +1265,113 @@ function renderSelfProfileInline(m) {
   container.innerHTML = buildSelfProfileHTML(m);
 }
 
-function buildSelfProfileHTML(m) {
-  const pf = (label, val) => val
-    ? `<div>
-        <div style="font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-muted);margin-bottom:3px">${label}</div>
-        <div style="font-size:0.88rem;color:var(--txt-primary)">${val}</div>
-       </div>`
-    : '';
-  const sec = title =>
-    `<div style="grid-column:1/-1;font-weight:700;font-size:0.78rem;text-transform:uppercase;
-       letter-spacing:.06em;color:var(--clr-saffron,#e07b29);margin-top:18px;padding-top:12px;
-       border-top:1px solid var(--border);">${title}</div>`;
-  const grid = (...fields) =>
-    `<div class="profile-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 20px;margin-top:8px;">
-       ${fields.join('')}
-     </div>`;
+// Profile view follows the edit form's tabs and field order. Empty fields (and sections with
+// nothing filled) are hidden; values are escaped and shown in upper case.
+const _profileBlank = v => v == null || ['', 'N/A', 'NA', '—', '-'].includes(String(v).trim().toUpperCase());
+
+// Shared by the member's own profile page and the admin's View Member popup.
+function buildProfileSectionsHTML(m, { showRemark = false } = {}) {
+  const blank = _profileBlank;
+  const pf = (label, val) => blank(val) ? '' : `<div>
+      <div style="font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-muted);margin-bottom:3px">${label}</div>
+      <div style="font-size:0.88rem;color:var(--txt-primary);text-transform:uppercase">${esc(val)}</div>
+    </div>`;
+  const dt   = v => (blank(v) ? '' : formatDate(v));
+  const join = (...parts) => parts.filter(p => !blank(p)).join(' ');
+  const yn   = v => (v === 'Y' ? 'Yes' : v === 'N' ? 'No' : v);
+  const sn   = v => ({ S: 'Yes', 'WITHIN SN': 'Yes', E: 'No', 'OUTSIDE SN': 'No' }[String(v ?? '').trim().toUpperCase()] || v);
+  const head = title =>
+    `<div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;
+       color:var(--clr-saffron,#e07b29);margin-top:18px;padding-top:12px;border-top:1px solid var(--border);">${title}</div>`;
+  const sec = (title, ...fields) => {
+    const body = fields.join('');
+    return body.trim() ? `${head(title)}
+      <div class="profile-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 20px;margin-top:8px;">${body}</div>` : '';
+  };
   const badge = label =>
-    `<span style="display:inline-block;background:var(--clr-saffron,#e07b29);color:#fff;
-       padding:3px 10px;border-radius:12px;font-size:0.75rem;margin:3px 4px 3px 0;">${label}</span>`;
+    `<span style="display:inline-block;background:var(--clr-saffron,#e07b29);color:#fff;text-transform:uppercase;
+       padding:3px 10px;border-radius:12px;font-size:0.75rem;margin:3px 4px 3px 0;">${esc(label)}</span>`;
+  const badges = (title, labels) => labels.length
+    ? `${head(title)}<div style="margin-top:8px;">${labels.map(badge).join('')}</div>` : '';
 
+  const sevas = String(m.sevaInterests || '').split(',').map(s => s.trim()).filter(Boolean);
   const flags = [
-    m.mahila    === 'Y' && badge('Mahila Association'),
-    m.youth     === 'Y' && badge('Youth Member'),
-    m.assocYouth=== 'Y' && badge('Associate Youth'),
-    m.jrPreInit === 'Y' && badge('Jr. Pre-Initiate'),
-    m.srPreInit === 'Y' && badge('Sr. Pre-Initiate'),
-    m.crc       === 'Y' && badge('CRC'),
-    m.cca       === 'Y' && badge('CCA'),
-    m.santSu    === 'Y' && badge('Sant-Su'),
-  ].filter(Boolean).join('') || '<span style="color:var(--txt-muted);font-size:0.85rem;">—</span>';
+    m.mahila     === 'Y' && 'Mahila Association',
+    m.youth      === 'Y' && 'Youth',
+    m.assocYouth === 'Y' && 'Associate Youth',
+    m.jrPreInit  === 'Y' && 'Jr. Pre-Initiate (12–15 yrs)',
+    m.srPreInit  === 'Y' && 'Sr. Pre-Initiate (15–18 yrs)',
+    m.crc        === 'Y' && 'CRC',
+    m.cca        === 'Y' && 'Associate Satsangis',
+    m.santSu     === 'Y' && 'Sant-Su',
+  ].filter(Boolean);
+  const relative = (who, p) => sec(`Family — ${who}`,
+    pf('Name', m[p + 'Name']), pf('Branch', m[p + 'Branch']), pf('BSL', m[p + 'Bslno']),
+    pf('UID', m[p + 'Uid']), pf('Date of First Initiation', dt(m[p + 'Doi'])), pf('Mobile', m[p + 'Phone']),
+    pf('City', m[p + 'City']), pf('State', m[p + 'State']), pf('Country', m[p + 'Country']));
 
+  return `
+      ${sec('Mandatory (Form A)',
+        pf('UID', shownUid(m.uid)), pf('Full Name', m.name), pf('Category', m.category), pf('Gender', m.gender),
+        pf('Date of Birth', dt(m.dateOfBirth)),
+        pf('Date of First Initiation', dt(m.dateOfFirstInitiation)),
+        pf('Date of Second Initiation', dt(m.dateOfSecondInitiation)),
+        pf('Email', m.email), pf('Email 2', m.email2),
+        pf('Caste', m.caste), pf('Nationality', m.nationality),
+        pf('Qualification', m.qualification), pf('Occupation', m.occupation),
+        pf('Address', join(m.addressLine1, m.addressLine2, m.addressLine3)),
+        pf('City', m.city), pf('Pincode', m.pincode), pf('State', m.state), pf('Country', m.country),
+        pf('Mobile', m.mobile), pf('Mobile 2', m.mobile2), pf('Landline', m.landline), pf('Office Phone', m.officePhone),
+        pf('Father Full Name', m.fatherName), pf('Spouse Full Name', m.spouseName),
+        pf('Nee (Name)', join(m.neeFirst, m.neeMiddle, m.neeLast)),
+        pf('Record Status', m.status),
+        showRemark && m.status === 'Deactivated' ? pf('Deactivation Remark', m.deactivationRemark) : '')}
+
+      ${sec('Personal',
+        pf('BSL (Branch Serial Number)', m.bslno), pf('Blood Group', m.bloodGroup),
+        pf('Date of Jigyasu', dt(m.dateOfRegistration)), pf('Marital Status', m.maritalStatus),
+        pf('Previous Branch', m.previousBranch),
+        pf('Whether living in Soami Nagar', sn(m.snExt)),
+        pf('Whether living in Satsang Ashram House', yn(m.ashram)),
+        pf('Branch I.D. Card', yn(m.branchIdCard)))}
+
+      ${sec('Professional',
+        pf('Designation', m.designation), pf('Organization', m.organization), pf('Profession', m.profession))}
+
+      ${badges('Seva', sevas)}
+
+      ${badges('Branch Associates', flags)}
+
+      ${relative('Father', 'father')}
+      ${relative('Mother', 'mother')}
+      ${relative('Spouse', 'spouse')}
+
+      ${sec('Admin / Transfer',
+        pf('DOR Youth', dt(m.dorYouth)), pf('DOI (New Initiate)', dt(m.dateOfInitiationNew)),
+        pf('Transfer In Date', dt(m.dateTransferIn)), pf('Transfer From Branch', m.transferFromBranch),
+        pf('Transfer Out Date', dt(m.dateTransferOut)), pf('Transfer To Branch', m.transferToBranch),
+        pf('Date of Expire', dt(m.dateOfExpire)))}`;
+}
+
+function buildSelfProfileHTML(m) {
   return `
     <div class="card self-profile" style="padding:var(--sp-lg);max-width:900px;margin:0 auto;">
 
-      <!-- Header row -->
-        <div class="profile-header-row" style="display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap;">
-        <div style="width:60px;height:60px;border-radius:50%;background:var(--clr-saffron,#e07b29);
-          color:#fff;display:flex;align-items:center;justify-content:center;
-          font-size:1.6rem;font-weight:700;flex-shrink:0;">
-          ${(m.name||'?').charAt(0).toUpperCase()}
-        </div>
-        <div style="flex:1;min-width:0;">
-          <div style="font-size:1.15rem;font-weight:700;color:var(--txt-primary);">${m.name}</div>
+      <div class="profile-header-row" style="display:flex;align-items:center;gap:16px;margin-bottom:8px;flex-wrap:wrap;">
+        ${memberAvatarHTML(m, 60)}
+        <div style="flex:1;min-width:0;text-transform:uppercase;">
+          <div style="font-size:1.15rem;font-weight:700;color:var(--txt-primary);">${esc(m.name || '')}</div>
           <div style="font-size:0.82rem;color:var(--txt-muted);margin-top:2px;">
-            UID: <code style="font-size:0.8rem;">${m.uid||'—'}</code>
-            ${[m.category, m.gender, m.status].filter(Boolean).map(v=>`&nbsp;·&nbsp; ${v}`).join('')}
+            UID: <code style="font-size:0.8rem;">${esc(shownUid(m.uid) || '—')}</code>
+            ${[m.category, m.gender, m.status].filter(v => !_profileBlank(v)).map(v => `&nbsp;·&nbsp; ${esc(v)}`).join('')}
           </div>
         </div>
-        <button class="btn btn-saffron" onclick="editSelfProfileInline('${m.uid}')">Edit Profile</button>
+        <button class="btn btn-saffron" onclick="editSelfProfileInline('${esc(m.uid)}')">Edit Profile</button>
       </div>
 
-      <!-- Identity -->
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);">Identity</div>
-      ${grid(
-        pf('UID', m.uid), pf('BSL No.', m.bslno),
-        pf('Category', m.category), pf('Gender', m.gender), pf('Marital Status', m.maritalStatus),
-        pf('Previous Branch', m.previousBranch), pf('SN/EXT', m.snExt), pf('Ashram', m.ashram),
-        pf('Branch I.D. Card', m.branchIdCard), pf('Record Status', m.status)
-      )}
+      ${buildProfileSectionsHTML(m)}
 
-      <!-- Initiation Dates -->
-      ${sec('Initiation Dates')}
-      ${grid(
-        pf('Date of Birth', formatDate(m.dateOfBirth)),
-        pf('Reg. Date (Jigyasu)', formatDate(m.dateOfRegistration)),
-        pf('1st Initiation', formatDate(m.dateOfFirstInitiation)),
-        pf('2nd Initiation', formatDate(m.dateOfSecondInitiation)),
-        pf('DOR (Youth)', formatDate(m.dorYouth)),
-        pf('DOI (New Initiate)', formatDate(m.dateOfInitiationNew))
-      )}
-
-      <!-- Personal -->
-      ${sec('Personal')}
-      ${grid(
-        pf('Blood Group', m.bloodGroup), pf('Caste', m.caste), pf('Nationality', m.nationality),
-        pf('Nee First Name', m.neeFirst), pf('Nee Middle Name', m.neeMiddle), pf('Nee Last Name', m.neeLast)
-      )}
-
-      <!-- Contact -->
-      ${sec('Contact')}
-      ${grid(
-        pf('Mobile 1', m.mobile), pf('Mobile 2', m.mobile2), pf('Landline', m.landline),
-        pf('Office Phone', m.officePhone), pf('Email 1', m.email), pf('Email 2', m.email2)
-      )}
-
-      <!-- Address -->
-      ${sec('Address')}
-      ${grid(
-        pf('Line 1', m.addressLine1), pf('Line 2', m.addressLine2), pf('Line 3', m.addressLine3),
-        pf('City', m.city), pf('Pincode', m.pincode), pf('State', m.state), pf('Country', m.country)
-      )}
-
-      <!-- Professional -->
-      ${sec('Professional')}
-      ${grid(
-        pf('Qualification', m.qualification), pf('Occupation', m.occupation), pf('Designation', m.designation),
-        pf('Organization', m.organization), pf('Profession', m.profession),
-        pf('Profession Code', m.professionCode), pf('Comm. Grid Code', m.commGridCode)
-      )}
-
-      <!-- Membership Flags -->
-      ${sec('Membership Flags')}
-      <div style="margin-top:8px;">${flags}</div>
-
-      <!-- Father -->
-      ${sec('Father')}
-      ${grid(
-        pf('Name', m.fatherName), pf('UID', m.fatherUid), pf('BSL No.', m.fatherBslno),
-        pf('Branch', m.fatherBranch), pf('DOI', formatDate(m.fatherDoi)), pf('Phone', m.fatherPhone),
-        pf('City', m.fatherCity), pf('State', m.fatherState)
-      )}
-
-      <!-- Mother -->
-      ${sec('Mother')}
-      ${grid(
-        pf('Name', m.motherName), pf('UID', m.motherUid), pf('BSL No.', m.motherBslno),
-        pf('Branch', m.motherBranch), pf('DOI', formatDate(m.motherDoi)), pf('Phone', m.motherPhone),
-        pf('City', m.motherCity), pf('State', m.motherState)
-      )}
-
-      <!-- Spouse -->
-      ${sec('Spouse')}
-      ${grid(
-        pf('Name', m.spouseName), pf('UID', m.spouseUid), pf('BSL No.', m.spouseBslno),
-        pf('Branch', m.spouseBranch), pf('DOI', formatDate(m.spouseDoi)), pf('Phone', m.spousePhone),
-        pf('City', m.spouseCity), pf('State', m.spouseState)
-      )}
-
-      <!-- Transfer / History -->
-      ${sec('Transfer / History')}
-      ${grid(
-        pf('Transfer In', formatDate(m.dateTransferIn)), pf('From Branch', m.transferFromBranch),
-        pf('Transfer Out', formatDate(m.dateTransferOut)), pf('To Branch', m.transferToBranch),
-        pf('Date of Expire', formatDate(m.dateOfExpire))
-      )}
-
-      <button class="btn btn-saffron profile-edit-fab" onclick="editSelfProfileInline('${m.uid}')">✎ Edit Profile</button>
+      <button class="btn btn-saffron profile-edit-fab" onclick="editSelfProfileInline('${esc(m.uid)}')">✎ Edit Profile</button>
     </div>`;
 }
 
@@ -1411,96 +1380,110 @@ function editSelfProfileInline(uid) {
   editMember(uid, true);
 }
 
+// ── Member photo ─────────────────────────────────────────
+const ICON_UPLOAD = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`;
+const ICON_CAMERA = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
+
+function memberAvatarHTML(m, size = 60) {
+  const url  = memberPhotoUrl(m);
+  const base = `width:${size}px;height:${size}px;flex-shrink:0;`;
+  return url
+    ? `<img src="${url}" alt="" style="${base}border-radius:12px;object-fit:cover;border:2px solid var(--clr-saffron,#e07b29);"/>`
+    : `<div style="${base}border-radius:50%;background:var(--clr-saffron,#e07b29);color:#fff;display:flex;align-items:center;justify-content:center;font-size:${Math.round(size * 0.45)}px;font-weight:700;">${esc((m.name || '?').charAt(0).toUpperCase())}</div>`;
+}
+
+// Inside of the square upload tile: the photo with a "change" strip, or an empty upload prompt.
+function _photoTileInner(m) {
+  const url = memberPhotoUrl(m);
+  return url
+    ? `<img src="${url}" alt="Member photo"/><span class="photo-tile-overlay">${ICON_CAMERA} Change</span>`
+    : `<span class="photo-tile-empty">${ICON_UPLOAD}<span>Add photo</span></span>`;
+}
+
+function _refreshSidebarAvatar() {
+  const el = document.getElementById('userAvatar');
+  const m  = MEMBERS.find(x => x.uid === getCurrentUser()?.memberUid);
+  if (!el || !m || isAdmin()) return;
+  const url = memberPhotoUrl(m);
+  el.innerHTML = url
+    ? `<img src="${url}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;"/>`
+    : esc((m.name || '?').charAt(0).toUpperCase());
+}
+
+function pickMemberPhoto() {
+  document.getElementById('emPhotoInput')?.click();
+}
+
+function _applyPhotoChange(uid, hasPhoto, updatedAt) {
+  const m = MEMBERS.find(x => x.uid === uid);
+  if (!m) return;
+  m.hasPhoto = hasPhoto;
+  m.photoUpdatedAt = updatedAt || String(Date.now());
+  try { sessionStorage.removeItem('sn_members_v1'); } catch {}
+  const tile = document.getElementById('emPhotoPreview');
+  if (tile) {
+    tile.innerHTML = _photoTileInner(m);
+    tile.classList.toggle('has-photo', hasPhoto);
+  }
+  const btnLabel = document.getElementById('emPhotoBtnLabel');
+  if (btnLabel) btnLabel.textContent = hasPhoto ? 'Change Photo' : 'Upload Photo';
+  const rm = document.getElementById('emPhotoRemove');
+  if (rm) rm.style.display = hasPhoto ? '' : 'none';
+  if (!isAdmin()) renderMembers();
+  _refreshSidebarAvatar();
+}
+
+async function uploadMemberPhoto(uid, input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const tile = document.getElementById('emPhotoPreview');
+  tile?.classList.add('is-uploading');
+  try {
+    const image = await resizeImageFile(file);
+    const res = await apiPut('/api/members/' + encodeURIComponent(uid) + '/photo', { image });
+    _applyPhotoChange(uid, true, res.photo_updated_at);
+    showToast('Photo updated.', 'success');
+  } catch (e) {
+    showToast('Photo upload failed: ' + e.message, 'error');
+  } finally {
+    document.getElementById('emPhotoPreview')?.classList.remove('is-uploading');
+  }
+}
+
+async function removeMemberPhoto(uid) {
+  if (!confirm('Remove this photo?')) return;
+  try {
+    await apiDelete('/api/members/' + encodeURIComponent(uid) + '/photo');
+    _applyPhotoChange(uid, false, null);
+    showToast('Photo removed.', 'success');
+  } catch (e) {
+    showToast('Could not remove photo: ' + e.message, 'error');
+  }
+}
+
 function viewMember(uid) {
   const m = MEMBERS.find(x => x.uid === uid);
   if (!m) return;
-  const mf = (label, val) => modalField(label, val);
-  const yBadge = v => v === 'Y' ? '<span class="badge badge-success">Yes</span>' : '';
   openModal(`
     <div class="modal-header">
-      <h3>Member Details — ${m.name}</h3>
+      <h3>Member Details — ${esc(m.name || '')}</h3>
       <button class="modal-close" onclick="closeForcedModal()">✕</button>
     </div>
-    <div style="overflow-y:auto;max-height:70vh;">
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:12px 0 6px">Identity</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('UID', m.uid)} ${mf('BSL No.', m.bslno)}
-        ${mf('Name', m.name)} ${mf('Category', m.category)} ${mf('Gender', m.gender)}
-        ${mf('Marital Status', m.maritalStatus)} ${mf('Previous Branch', m.previousBranch)} ${mf('Record Status', m.status)}
-        ${m.status === 'Deactivated' ? mf('Deactivation Remark', esc(m.deactivationRemark || '')) : ''}
-        ${mf('SN/EXT', m.snExt)} ${mf('Ashram', m.ashram)} ${mf('Branch I.D. Card', m.branchIdCard)}
+    <div style="overflow-y:auto;max-height:70vh;padding-right:4px;">
+      <div style="display:flex;align-items:center;gap:14px;text-transform:uppercase;">
+        ${memberAvatarHTML(m, 64)}
+        <div>
+          <div style="font-size:1.05rem;font-weight:700;">${esc(m.name || '')}</div>
+          <div style="font-size:0.8rem;color:var(--txt-muted);">UID: <code>${esc(shownUid(m.uid) || '—')}</code></div>
+        </div>
       </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Initiation Dates</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Date of Birth', formatDate(m.dateOfBirth))}
-        ${mf('Date of Reg. (Jigyasu)', formatDate(m.dateOfRegistration))}
-        ${mf('Date of 1st Initiation', formatDate(m.dateOfFirstInitiation))}
-        ${mf('Date of 2nd Initiation', formatDate(m.dateOfSecondInitiation))}
-        ${mf('DOR (Youth)', formatDate(m.dorYouth))}
-        ${mf('DOI (New Initiate)', formatDate(m.dateOfInitiationNew))}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Personal</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Blood Group', m.bloodGroup)} ${mf('Caste', m.caste)} ${mf('Nationality', m.nationality)}
-        ${mf('Nee First Name', m.neeFirst)} ${mf('Nee Middle Name', m.neeMiddle)} ${mf('Nee Last Name', m.neeLast)}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Contact</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Mobile-1', m.mobile)} ${mf('Mobile-2', m.mobile2)} ${mf('Landline', m.landline)}
-        ${mf('Office Phone', m.officePhone)} ${mf('Email-1', m.email)} ${mf('Email-2', m.email2)}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Address</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Line 1', m.addressLine1)} ${mf('Line 2', m.addressLine2)} ${mf('Line 3', m.addressLine3)}
-        ${mf('City', m.city)} ${mf('Pincode', m.pincode)} ${mf('State', m.state)}
-        ${mf('Country', m.country)}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Professional</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Qualification', m.qualification)} ${mf('Occupation', m.occupation)} ${mf('Designation', m.designation)}
-        ${mf('Organization', m.organization)} ${mf('Profession', m.profession)} ${mf('Profession Code', m.professionCode)}
-        ${mf('Comm. Grid Code', m.commGridCode)}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Membership Flags</div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px">
-        ${m.mahila === 'Y' ? '<span class="badge badge-info">Mahila Association</span>' : ''}
-        ${m.youth === 'Y' ? '<span class="badge badge-info">Youth Member</span>' : ''}
-        ${m.assocYouth === 'Y' ? '<span class="badge badge-info">Associate Youth</span>' : ''}
-        ${m.jrPreInit === 'Y' ? '<span class="badge badge-info">Jr. Pre-Initiate</span>' : ''}
-        ${m.srPreInit === 'Y' ? '<span class="badge badge-info">Sr. Pre-Initiate</span>' : ''}
-        ${m.crc === 'Y' ? '<span class="badge badge-info">CRC</span>' : ''}
-        ${m.cca === 'Y' ? '<span class="badge badge-info">CCA</span>' : ''}
-        ${m.santSu === 'Y' ? '<span class="badge badge-info">Sant-Su</span>' : ''}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Father</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Name', m.fatherName)} ${mf('UID', m.fatherUid)} ${mf('BSL No.', m.fatherBslno)}
-        ${mf('Branch', m.fatherBranch)} ${mf('DOI', formatDate(m.fatherDoi))} ${mf('Phone', m.fatherPhone)}
-        ${mf('City', m.fatherCity)} ${mf('State', m.fatherState)}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Mother</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Name', m.motherName)} ${mf('UID', m.motherUid)} ${mf('BSL No.', m.motherBslno)}
-        ${mf('Branch', m.motherBranch)} ${mf('DOI', formatDate(m.motherDoi))} ${mf('Phone', m.motherPhone)}
-        ${mf('City', m.motherCity)} ${mf('State', m.motherState)}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Spouse</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Name', m.spouseName)} ${mf('UID', m.spouseUid)} ${mf('BSL No.', m.spouseBslno)}
-        ${mf('Branch', m.spouseBranch)} ${mf('DOI', formatDate(m.spouseDoi))} ${mf('Phone', m.spousePhone)}
-        ${mf('City', m.spouseCity)} ${mf('State', m.spouseState)}
-      </div>
-      <div style="font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:14px 0 6px">Transfer / History</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-sm);">
-        ${mf('Transfer In', formatDate(m.dateTransferIn))} ${mf('From Branch', m.transferFromBranch)}
-        ${mf('Transfer Out', formatDate(m.dateTransferOut))} ${mf('To Branch', m.transferToBranch)}
-        ${mf('Date of Expire', formatDate(m.dateOfExpire))}
-      </div>
+      ${buildProfileSectionsHTML(m, { showRemark: true })}
     </div>
     <div style="margin-top:var(--sp-lg);display:flex;gap:var(--sp-sm);justify-content:flex-end">
       <button class="btn btn-primary" onclick="closeForcedModal()">Close</button>
     </div>
-  `);
+  `, true);
 }
 
 function switchEditTab(name, btn) {
@@ -1608,12 +1591,12 @@ function editMember(uid, isSelfEdit = false) {
     `<div class="form-field"><label>${label} <span style="color:var(--clr-red)">*</span></label>
       <select id="${id}">${opts.map(o=>`<option value="${ea(o)}" ${String(val)===String(o)?'selected':''}>${o||'—'}</option>`).join('')}</select></div>`;
 
-  // Whether living in Soami Nagar — exactly 2 choices (Yes/No), defaults to No.
+  // Whether living in Soami Nagar — stored as S (Soami Nagar) / E (outside), defaults to No.
   const snYN = (id, label, val) => {
-    const isWithin = String(val ?? '').trim() === 'Within SN';
+    const isWithin = ['S', 'WITHIN SN'].includes(String(val ?? '').trim().toUpperCase());
     return `<div class="form-field"><label>${label}</label><select id="${id}">
-      <option value="Within SN" ${isWithin ? 'selected' : ''}>Yes</option>
-      <option value="Outside SN" ${!isWithin ? 'selected' : ''}>No</option></select></div>`;
+      <option value="S" ${isWithin ? 'selected' : ''}>Yes</option>
+      <option value="E" ${!isWithin ? 'selected' : ''}>No</option></select></div>`;
   };
 
   // Strip an honorific prefix (PB / PBN) for display only.
@@ -1623,25 +1606,18 @@ function editMember(uid, isSelfEdit = false) {
   const BLOOD_OPTS = ['', 'A+','A-','B+','B-','O+','O-','AB+','AB-'];
   // Seva interest options — kept in sync with the registration form's SEVA_OPTIONS list.
   const SEVA_OPTIONS = [
-    'Dayalbagh Field Security: 1 Week Seva Duty in Dayalbagh Fields',
-    'Horticulture: Seva in Satsang Hall Grounds',
-    'Night Pehna: Patrolling of Satsang Institutions',
-    'Medical Assistance: Blood Donation',
-    'Medical Assistance: Duties at Hospitals',
-    'Medical Assistance: Pick & Drop',
-    'Medical Assistance: Other (As Required)',
-    'Communication Grid: Pick & Drop',
-    'Communication Grid: Assistance to Senior Satsangis',
-    'Communication Grid: Other (As Required)',
-    'Youth Association: As per Defined Guidelines',
-    'Youth Association: As Advised by BS',
-    'Mahila Association: As per Requirement',
-    'Mahila Association: As per Requirement (Secretary role)',
-    'Data Management: Data Entry in System',
-    'MCREIC: Course Facilitator',
-    'MCREIC: Attendance Management',
-    'DEI Distance Education: Teaching & Coordinating',
-    'CRC: As per Defined Guidelines',
+    'Dayalbagh Field Security Duty',
+    'Horticulture',
+    'Night Pehera',
+    'Medical Assistance',
+    'Soami Nagar Model School',
+    'Communication Grid',
+    'Youth Association',
+    'Mahila Association',
+    'Data Management',
+    'MCREIC',
+    'DEI Distance Education',
+    'CRC',
   ];
   const sevaSelected = String(m.sevaInterests || '').split(',').map(s => s.trim()).filter(Boolean);
   const isSA = (typeof isSuperAdmin === 'function') && isSuperAdmin();
@@ -1655,12 +1631,32 @@ function editMember(uid, isSelfEdit = false) {
       <button class="modal-close" onclick="closeForcedModal()">✕</button>
     </div>
 
+    <div class="edit-photo-row photo-uploader">
+      <div id="emPhotoPreview" class="photo-tile ${m.hasPhoto ? 'has-photo' : ''}" role="button" tabindex="0"
+           title="Upload photo" onclick="pickMemberPhoto()" onkeydown="if (event.key === 'Enter') pickMemberPhoto()">
+        ${_photoTileInner(m)}
+      </div>
+      <div class="photo-uploader-side">
+        <div class="photo-uploader-title">Profile Photo <span style="color:var(--clr-danger,#dc2626)">*</span></div>
+        <div class="photo-uploader-hint">JPG or PNG · take a photo or choose from your gallery</div>
+        <div class="photo-uploader-actions">
+          <button type="button" class="btn btn-saffron" onclick="pickMemberPhoto()">
+            ${ICON_UPLOAD}<span id="emPhotoBtnLabel">${m.hasPhoto ? 'Change Photo' : 'Upload Photo'}</span>
+          </button>
+          ${canUnlock ? `<button type="button" id="emPhotoRemove" class="btn btn-outline" style="${m.hasPhoto ? '' : 'display:none'}"
+                  data-uid="${ea(uid)}" onclick="removeMemberPhoto(this.dataset.uid)">Remove</button>` : ''}
+        </div>
+        <input type="file" id="emPhotoInput" accept="image/*" style="display:none"
+               data-uid="${ea(uid)}" onchange="uploadMemberPhoto(this.dataset.uid, this)"/>
+      </div>
+    </div>
+
     <div class="edit-tabs">
       <button class="edit-tab active"        onclick="switchEditTab('mandatory',this)">Mandatory (Form A)</button>
       <button class="edit-tab"               onclick="switchEditTab('personal',this)">Personal</button>
       <button class="edit-tab"               onclick="switchEditTab('professional',this)">Professional</button>
       <button class="edit-tab"               onclick="switchEditTab('seva',this)">Seva</button>
-      <button class="edit-tab"               onclick="switchEditTab('flags',this)">Flags</button>
+      <button class="edit-tab"               onclick="switchEditTab('flags',this)">Branch Associates</button>
       <button class="edit-tab"               onclick="switchEditTab('family',this)">Family</button>
       ${canUnlock ? `<button class="edit-tab"     onclick="switchEditTab('admin',this)">Admin / Transfer</button>` : ''}
     </div>
@@ -1678,7 +1674,7 @@ function editMember(uid, isSelfEdit = false) {
       <!-- ── MANDATORY (FORM A) ──────────────── -->
       <div id="etab-mandatory" class="etab-pane" data-display="grid"
            style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${canUnlock ? fld('em_uid', 'UID', m.uid) : frozen('UID', m.uid)}
+        ${canUnlock ? fld('em_uid', 'UID', shownUid(m.uid)) : frozen('UID', shownUid(m.uid))}
         ${frozen('Full Name', m.name)}
         ${canUnlock ? selP('em_category', 'Category', m.category, [
           '', 'Initiated', 'Jigyasu',
@@ -1715,13 +1711,13 @@ function editMember(uid, isSelfEdit = false) {
       <!-- ── PERSONAL ────────────────────────── -->
       <div id="etab-personal" class="etab-pane" data-display="grid"
            style="display:none;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        ${canUnlock ? fld('em_bslno', 'BSL No.', m.bslno) : frozen('BSL No.', m.bslno, 'Frozen — contact the help desk')}
+        ${canUnlock ? fld('em_bslno', 'BSL (Branch Serial Number)', m.bslno) : frozen('BSL (Branch Serial Number)', m.bslno, 'Frozen — contact the help desk')}
         ${selP('em_blood',      'Blood Group',            m.bloodGroup, BLOOD_OPTS)}
-        ${fld('em_dor',         'Date of Reg. (Jigyasu)', m.dateOfRegistration,      'date')}
+        ${fld('em_dor',         'Date of Jigyasu (if available)', m.dateOfRegistration, 'date')}
         ${sel('em_marital',     'Marital Status',         m.maritalStatus, ['','Single','Married','Widowed','Divorced'])}
         ${fld('em_prevBranch',  'Previous Branch',        m.previousBranch)}
-        ${ynN('em_ashram',      'Whether living in Satsang Ashram House',              m.ashram)}
         ${snYN('em_snext',      'Whether living in Soami Nagar',                      m.snExt)}
+        ${ynN('em_ashram',      'Whether living in Satsang Ashram House',              m.ashram)}
       </div>
 
       <!-- ── PROFESSIONAL ──────────────────── -->
@@ -1730,14 +1726,12 @@ function editMember(uid, isSelfEdit = false) {
         ${fld('em_desig',     'Designation',      m.designation)}
         ${fld('em_org',       'Organization',     m.organization)}
         ${fld('em_prof',      'Profession',       m.profession)}
-        ${fld('em_profCode',  'Profession Code',  m.professionCode)}
-        ${canUnlock ? fld('em_commGrid', 'Comm. Grid Code', m.commGridCode) : frozen('Comm. Grid Code', m.commGridCode)}
       </div>
 
       <!-- ── SEVA ───────────────────────────── -->
       <div id="etab-seva" class="etab-pane" data-display="grid"
            style="display:none;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-sm);">
-        <div style="grid-column:1/-1;font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:8px 0 2px">Seva Interests</div>
+        <div style="grid-column:1/-1;font-weight:700;font-size:0.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-muted);margin:8px 0 2px">Seva Interests (select all as applicable)</div>
         <div class="seva-opts" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px">
           ${SEVA_OPTIONS.map(val => `<label class="seva-opt" style="display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.78rem;cursor:pointer">
             <input type="checkbox" class="em-seva-chk" value="${ea(val)}" ${sevaSelected.includes(val) ? 'checked' : ''}/> ${ea(val)}
@@ -1751,10 +1745,10 @@ function editMember(uid, isSelfEdit = false) {
           ${ynN('em_mahila',    'Mahila Association', m.mahila)}
           ${ynN('em_youth',     'Youth',           m.youth)}
           ${ynN('em_assocYouth','Associate Youth',  m.assocYouth)}
-          ${ynN('em_jrPreInit', 'Jr. Pre-Initiate', m.jrPreInit)}
-          ${ynN('em_srPreInit', 'Sr. Pre-Initiate', m.srPreInit)}
+          ${ynN('em_jrPreInit', 'Jr. Pre-Initiate (12–15 yrs)', m.jrPreInit)}
+          ${ynN('em_srPreInit', 'Sr. Pre-Initiate (15–18 yrs)', m.srPreInit)}
           ${ynN('em_crc',       'CRC',             m.crc)}
-          ${ynN('em_cca',       'CCA',             m.cca)}
+          ${ynN('em_cca',       'Associate Satsangis', m.cca)}
           ${ynN('em_santSu',    'Sant-Su',         m.santSu)}
         </div>
       </div>
@@ -1821,6 +1815,16 @@ function editMember(uid, isSelfEdit = false) {
   `, true);
 
   document.getElementById('modalBox').classList.add('modal-member-edit');
+  // Satsang Ashram House applies only to members living in Soami Nagar.
+  const snSel = document.getElementById('em_snext'), ashSel = document.getElementById('em_ashram');
+  if (snSel && ashSel) {
+    ashSel.disabled = snSel.value !== 'S';
+    snSel.addEventListener('change', () => {
+      const inSN = snSel.value === 'S';
+      ashSel.disabled = !inSN;
+      if (!inSN) ashSel.value = 'N';
+    });
+  }
   // Phone keypad / email keyboard on mobile; max lengths match the save-time validation.
   [['em_mobile', 'tel', 10], ['em_fPhone', 'tel', 10], ['em_mPhone', 'tel', 10], ['em_sPhone', 'tel', 10],
    ['em_pincode', 'numeric', 6], ['em_email', 'email', 0]].forEach(([id, mode, max]) => {
@@ -1879,6 +1883,12 @@ async function saveMemberEdit(uid, isSelfEdit = false) {
   };
   const dirtyEl = id => { const el = gEl(id); return el && isDirty(el) ? el : null; };
 
+  if (isSelfEdit && !MEMBERS.find(x => x.uid === uid)?.hasPhoto) {
+    showToast('Photo is required. Please upload your photo.', 'error');
+    gEl('emPhotoPreview')?.scrollIntoView({ block: 'center' });
+    return;
+  }
+
   // Mobile (member's own) — required, 10 digits.
   const mob = dirtyEl('em_mobile');
   if (mob) {
@@ -1915,8 +1925,7 @@ async function saveMemberEdit(uid, isSelfEdit = false) {
   put('ashram','em_ashram');                put('snExt','em_snext');
 
   put('designation','em_desig');            put('organization','em_org');
-  put('profession','em_prof');              put('professionCode','em_profCode');
-  put('commGridCode','em_commGrid');
+  put('profession','em_prof');
   const sevaChks = Array.from(document.querySelectorAll('.em-seva-chk'));
   if (sevaChks.some(c => c.checked !== c.defaultChecked)) {
     payload.sevaInterests = sevaChks.filter(c => c.checked).map(c => c.value).join(', ');
@@ -2099,7 +2108,7 @@ function exportMembers() {
 
   const COLS = [
     ['SL',                        m => m.sl],
-    ['UID',                       m => m.uid],
+    ['UID',                       m => shownUid(m.uid)],
     ['BSL',                       m => m.bslno],
     ['Name',                      m => m.name],
     ['Date of Birth',             m => m.dateOfBirth],
@@ -2127,8 +2136,6 @@ function exportMembers() {
     ['Designation',               m => m.designation],
     ['Organization',              m => m.organization],
     ['Profession',                m => m.profession],
-    ['Profession Code',           m => m.professionCode],
-    ['Comm. Grid Code',           m => m.commGridCode],
     ['Address Line 1',            m => m.addressLine1],
     ['Address Line 2',            m => m.addressLine2],
     ['Address Line 3',            m => m.addressLine3],
@@ -2138,7 +2145,7 @@ function exportMembers() {
     ['Jr Pre-Initiate',           m => m.jrPreInit],
     ['Sr Pre-Initiate',           m => m.srPreInit],
     ['CRC',                       m => m.crc],
-    ['CCA',                       m => m.cca],
+    ['Associate Satsangis',       m => m.cca],
     ['Sant-Su',                   m => m.santSu],
     ['Nee First Name',            m => m.neeFirst],
     ['Nee Middle Name',           m => m.neeMiddle],
@@ -2222,7 +2229,7 @@ function getFormA() {
   const join = (...parts) => parts.map(p => (p ?? '').toString().trim()).filter(Boolean).join(' ');
 
   const COLS = [
-    ['UID',                       m => m.uid],
+    ['UID',                       m => shownUid(m.uid)],
     ['Name',                      m => m.name],
     ['Category',                  m => m.category],
     ['Gender',                    m => m.gender],
