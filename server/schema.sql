@@ -512,6 +512,43 @@ ALTER TABLE member_details ADD COLUMN IF NOT EXISTS spouse_country VARCHAR(100);
 -- Why an admin deactivated the member (transfer out, expired, ...); cleared on reactivation.
 ALTER TABLE member_details ADD COLUMN IF NOT EXISTS deactivation_remark TEXT;
 
+-- Member photos: file name inside PHOTO_DIR (random, never user-supplied).
+ALTER TABLE member_details  ADD COLUMN IF NOT EXISTS photo_file TEXT;
+ALTER TABLE member_details  ADD COLUMN IF NOT EXISTS photo_updated_at TIMESTAMP;
+ALTER TABLE pending_members ADD COLUMN IF NOT EXISTS photo_file TEXT;
+
+-- Spelling fix for a seva option; stored selections must match the option text exactly.
+UPDATE member_details  SET seva_interests = REPLACE(seva_interests, 'Night Pehna:', 'Night Pehera:') WHERE seva_interests LIKE '%Night Pehna:%';
+UPDATE pending_members SET seva_interests = REPLACE(seva_interests, 'Night Pehna:', 'Night Pehera:') WHERE seva_interests LIKE '%Night Pehna:%';
+
+-- Seva options are now plain categories; fold old "Category: Activity" selections into their category.
+UPDATE member_details m SET seva_interests = s.new FROM (
+    SELECT uid, string_agg(DISTINCT cat, ', ') AS new FROM (
+        SELECT uid, CASE split_part(trim(x), ':', 1)
+                      WHEN 'Dayalbagh Field Security' THEN 'Dayalbagh Field Security Duty'
+                      WHEN 'Night Pehna' THEN 'Night Pehera'
+                      ELSE split_part(trim(x), ':', 1) END AS cat
+          FROM member_details, unnest(string_to_array(seva_interests, ',')) AS x
+         WHERE seva_interests LIKE '%:%' AND trim(x) <> ''
+    ) t GROUP BY uid
+) s WHERE m.uid = s.uid;
+UPDATE pending_members p SET seva_interests = s.new FROM (
+    SELECT id, string_agg(DISTINCT cat, ', ') AS new FROM (
+        SELECT id, CASE split_part(trim(x), ':', 1)
+                     WHEN 'Dayalbagh Field Security' THEN 'Dayalbagh Field Security Duty'
+                     WHEN 'Night Pehna' THEN 'Night Pehera'
+                     ELSE split_part(trim(x), ':', 1) END AS cat
+          FROM pending_members, unnest(string_to_array(seva_interests, ',')) AS x
+         WHERE seva_interests LIKE '%:%' AND trim(x) <> ''
+    ) t GROUP BY id
+) s WHERE p.id = s.id;
+
+-- "Living in Soami Nagar" uses the SN/EXT codes S / E; fold in long-form values from older forms.
+UPDATE member_details  SET sn_ext = 'S' WHERE sn_ext = 'Within SN';
+UPDATE member_details  SET sn_ext = 'E' WHERE sn_ext = 'Outside SN';
+UPDATE pending_members SET sn_ext = 'S' WHERE sn_ext = 'Within SN';
+UPDATE pending_members SET sn_ext = 'E' WHERE sn_ext = 'Outside SN';
+
 -- ═══════════════════════════════════════════════════════════════════
 -- Identity migration — member_details.uid is the permanent identifier.
 -- Idempotent: safe to re-run on every startup.
